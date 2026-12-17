@@ -1,0 +1,27 @@
+{
+  "name": "@local/dsh-project-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "项目总管（Project Lead）agent preset：能力匹配、默认组队、PTC 批量执行、真实核验与带证据交付。",
+  "license": "MIT",
+  "exports": {
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "persona.md",
+    "skills",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

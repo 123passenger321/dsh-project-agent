@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "GitHub 变更请求 Windows 修复",
+    "description": "在 Windows 上启动 gh 前把多行 GraphQL query 参数压成单行，使「代码评审」页能读取 github.com 的变更请求；其它参数与平台保持不变。",
+    "detail": "docs/DETAIL.md"
+  }
+}

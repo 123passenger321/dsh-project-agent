@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Windows fix for GitHub change requests",
+    "description": "Runs gh with multi-line GraphQL query arguments flattened on Windows, so the Code review page can read github.com change requests. Other arguments and platforms are unchanged.",
+    "detail": "docs/DETAIL.md"
+  }
+}

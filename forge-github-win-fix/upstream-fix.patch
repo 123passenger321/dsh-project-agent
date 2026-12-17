@@ -1,0 +1,41 @@
+diff --git a/packages/experimental/forge-github/src/gh.ts b/packages/experimental/forge-github/src/gh.ts
+--- a/packages/experimental/forge-github/src/gh.ts
++++ b/packages/experimental/forge-github/src/gh.ts
+@@ -47,6 +47,28 @@
+ }
+ 
+ /**
++ * Normalize `gh` arguments before the process is spawned.
++ * On Windows, Node.js rejects arguments that contain line breaks when the
++ * child is started without a shell. GraphQL treats whitespace as
++ * insignificant, so `query=` arguments get their line breaks replaced by
++ * spaces. Every other argument is left untouched, and platforms other than
++ * Windows keep all arguments unchanged.
++ * @param args - arguments passed to `gh`.
++ * @param platform - defaults to the current platform; injectable for tests.
++ * @returns arguments to pass to the child process.
++ */
++export function normalizeGhArgs(args: readonly string[], platform: string = process.platform): readonly string[] {
++  if (platform !== 'win32') return args
++  let changed = false
++  const normalized = args.map((arg) => {
++    if (!arg.startsWith('query=') || !/[\r\n]/.test(arg)) return arg
++    changed = true
++    return arg.replace(/\r?\n/g, ' ')
++  })
++  return changed ? normalized : args
++}
++
++/**
+  * Build a runner for `gh` on the host. The child inherits the scrubbed parent
+  * environment, so variables whose names contain KEY, PASSWORD, SECRET, or
+  * TOKEN never reach it and `gh` authenticates from its own credential store.
+@@ -56,7 +78,7 @@
+  */
+ export function ghRunner(config: GhConfig): GhRunner {
+   return async (args, signal, input) => {
+-    const result = await execa(config.ghCommand, args, {
++    const result = await execa(config.ghCommand, normalizeGhArgs(args), {
+       env: { ...scrubbedParentEnv(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_PAGER: '', NO_COLOR: '1', CLICOLOR: '0' },
+       extendEnv: false,
+       ...input === undefined ? { stdin: 'ignore' as const } : { input },

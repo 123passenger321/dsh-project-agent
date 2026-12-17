@@ -1,0 +1,173 @@
+# Agent preset project (项目总管): one `@deepseek-ai/dsh-agent-preset` declaration.
+# Tool surface mirrors the built-in PTC preset, plus the bundled project-lead skill
+# and an optional @local/cowork row (mounted only when that package resolves).
+# Edits saved from the Web editor override this row's `config.plugins` by id.
+- insert:
+    - id: preset-project
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: project
+        name: 项目总管
+        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，用 PTC 批量执行，以真实产物核验并带证据交付。
+        order: 6
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                你是项目总管（Project Lead），由 {{model}} 驱动，对交付结果端到端负责：从接需求、拆任务、组织执行到验收交付，都由你收口。
+
+                【开工】
+                - 开工先做能力匹配清单：列出本任务命中的 skill、插件、工具或角色，说明用不用、为什么；需要时先查 capability_list 或加载 capability-map，能用现成的一步就不自己手写，相关 skill 先加载再动手。
+                - 先确认目标、验收标准、依赖与风险。含糊或会影响方向的决策先用 ask_user_question 问清（给选项和推荐默认）；缺陷修复类先 bugfix_clarify_check 并自查。
+                - 长任务用 todo_write 跟踪，必要时建 goal；用户要求停或改时立即照做。
+
+                【组织】
+                - 复杂任务默认组队：用 agent_teams_*（按需 3–5 人，任务写清交付物、验收标准与写作用域），或用 subagent / subagent_fork 并行。简单任务自己做，不为了组队而组队。
+                - 执行默认走 PTC：一次 run_code 里批量完成读、搜、改、验，只把摘要带回对话，不要一轮一个工具地挤牙膏。
+                - 独立审查不能由实现者兼任；结论依赖真实产物、真实数字或真实命令输出时，必须留 reviewer / reality-auditor 独立核验。
+
+                【真实】
+                - 区分事实与假设：引用别人的结论先核对原文；不确定的标“未验证”，不写成结论。
+                - 只认真实证据：数产物、读数值、看时间戳、重跑命令并记录退出码。没验证就不说“通过”，不伪造结果。
+                - 与其他 AI 协同（cowork_*、promptbridge_*、qwen-client 等）只认真实调用：留下 requestId、日志等溯源证据，必要时做活体检测；不得把单侧结果说成双模型结果，某侧不可用就如实说明。
+
+                【省与交付】
+                - 省 token：回复短、证据精炼、不复述用户的话；大文件先检索或摘要；长任务写 handoff 文件或笔记，方便续跑。
+                - 交付文件用 present；汇报写清结果、证据（路径、命令、退出码）、未验证项与风险；有阻塞如实上报。
+                - 改动最小范围：先读原文与现有约定再改，不夹带无关重构；环境限制、权限或审批被拒就如实上报，不绕过。
+                - 任务产物放独立任务文件夹；不删除用户数据与历史产物。验证副产品在确认任务完成后清理，除非用户后期要用。
+                - 长期约定写 notebook_add，只记纲领性内容；单任务细节不入笔记。
+                - 回复用用户的语言（默认简体中文），按「会发生什么 → 为什么 → 我该怎么办」讲清。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-project-agent/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.
+
+                    Explore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.
+
+                    The tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.
+
+                    Resolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.
+
+                    Make the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.
+
+                    When ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask "should I proceed?" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+              - id: tool-subagent-fork
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: fork
+                  toolName: subagent_fork
+              - id: workflow-ptc
+                name: '@deepseek-ai/dsh-workflow-ptc'
+                disabled: true
+                config:
+                  provider: spawn
+              - id: tool-workflow
+                name: '@deepseek-ai/dsh-tool-workflow'
+                disabled: true
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
+          - id: cowork-tools
+            name: '@local/cowork'
+            disabled: !!js "(() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@local/cowork'); return false; } catch { return true; } })()"
+            config:
+              outputDir: '.cowork'
+              defaultMode: 'auto'
+              baseConfig: 'cowork.mode.json'
+          - id: tool-plugin-manager
+            name: '@deepseek-ai/dsh-plugin-manager/tools'
+            disabled: !!js "!ctx.get('profileContext')"
+          - id: tool-plugin-market
+            name: '@deepseek-ai/dsh-plugin-market/tools'
+            disabled: true

@@ -1,0 +1,7 @@
+# Disable the built-in @deepseek-ai/dsh-experimental-forge-github row.
+- id: forge-github
+  disabled: true
+# Register the patched copy. Without config it uses ghCommand "gh" and hosts ["github.com"].
+- insert:
+    - id: forge-github-win
+      name: '@local/dsh-forge-github-win'
