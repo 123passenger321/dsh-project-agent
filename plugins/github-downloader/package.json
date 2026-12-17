@@ -1,0 +1,44 @@
+{
+  "name": "@local/dsh-github-downloader",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 插件：GitHub 下载（六种方式）+ 直连失败自动走 Clash 代理 + 工作痕迹 + 任务评估/GitHub 技能检索 + 缺失能力直接下载/安装（github_ensure / github_install）。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md",
+    "locale/*.json",
+    "lib/*.mjs",
+    "icon.svg",
+    "test/*.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-sidebar-right"]
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/download.mjs && node --check lib/http.mjs && node --check lib/manager.mjs && node --check lib/network.mjs && node --check lib/ledger.mjs && node --check lib/proxy.mjs && node --check lib/proxyfetch.mjs && node --check lib/skills.mjs && node --check lib/parse.mjs && node --check lib/safe.mjs && node --check lib/zip.mjs",
+    "test": "node --test --test-isolation=none test/parse.test.mjs test/zip.test.mjs test/download.test.mjs test/manager.test.mjs test/plugin.test.mjs test/client.test.mjs test/bundle.test.mjs test/network.test.mjs test/skills.test.mjs test/ensure.test.mjs test/install.test.mjs",
+    "test:live": "node test/live-smoke.mjs"
+  },
+  "keywords": ["dsh", "plugin", "github", "download"],
+  "license": "UNLICENSED"
+}

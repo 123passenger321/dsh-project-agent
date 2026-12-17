@@ -1,0 +1,28 @@
+{
+  "name": "@local/plugin-scout",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "按任务需求到 GitHub / DSH 插件市场自动发现、评分、安装并以固定提交下载「极大提升」类插件，再直接调用其工具。",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "cordis.patch.yml",
+    "README.md",
+    "locale/*.json",
+    "icon.svg"
+  ],
+  "scripts": {
+    "test": "node --test --test-isolation=none \"test/*.test.mjs\""
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

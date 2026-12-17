@@ -1,0 +1,21 @@
+{
+  "name": "@local/dsh-ouroboros-skill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "把 Ouroboros 规格优先流程注册为 DSH 技能（斜杠菜单 → 技能区），并说明本机 MCP/CLI 用法。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": ["dsh", "plugin", "skill", "ouroboros"],
+  "license": "UNLICENSED"
+}

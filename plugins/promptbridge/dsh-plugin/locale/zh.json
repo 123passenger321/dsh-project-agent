@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "PromptBridge 桌面 AI 对话桥",
+    "description": "在任意会话里驱动桌面 AI 软件：发送提示词、用 Windows OCR 读回复，并按目标自动多轮优化提示词直到达成。"
+  }
+}

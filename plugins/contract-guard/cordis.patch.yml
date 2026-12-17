@@ -1,0 +1,10 @@
+- insert:
+    - id: dsh-contract-guard
+      name: '@local/dsh-contract-guard'
+      config:
+        enabled: true
+        repairOnWrite: true
+        scanOnStart: true
+        logEvents: true
+        includeInPrompt: true
+        scanMaxFiles: 500

@@ -1,0 +1,42 @@
+{
+  "name": "@local/dsh-resume-guard",
+  "version": "0.1.2",
+  "private": true,
+  "type": "module",
+  "description": "DSH 本机插件：长任务异常中断时自动保存断点、有限次自动续跑，用尽后在工作区留下中文中断档案。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "test/*.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check test/guard.test.mjs",
+    "test": "node --test test/guard.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "cordis",
+    "plugin",
+    "resume",
+    "checkpoint",
+    "self-healing"
+  ],
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,8 @@
+# Fixture bundle patch
+- insert:
+    - id: project-memory
+      name: '@test/dsh-project-memory'
+      config:
+        maxEntries: 200
+    - id: project-memory-tool
+      name: '@test/dsh-project-memory/tools'

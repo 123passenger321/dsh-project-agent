@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "title": "小贴",
+    "description": "DSH 桌面悬浮状态贴：显示工作状态与审批请求，置顶、可调透明度、DSH 未运行时自动显示。"
+  },
+  "name": "小贴",
+  "description": "DSH 桌面悬浮状态贴：显示工作状态与审批请求，置顶、可调透明度、DSH 未运行时自动显示。",
+  "activity": {
+    "turn/start": "开始本轮",
+    "turn/end": "本轮结束",
+    "user/message": "收到指令",
+    "assistant/message": "生成回复",
+    "tool/result": "工具完成",
+    "approval/asked": "等待审批",
+    "approval/decided": "审批已处理"
+  },
+  "phase": {
+    "idle": "空闲",
+    "working": "正在工作"
+  },
+  "status": {
+    "idle": "空闲",
+    "working": "正在工作",
+    "dshNotRunning": "DSH 未运行",
+    "bridgeDisconnected": "桥已断开",
+    "approvalTitle": "审批请求",
+    "allow": "允许",
+    "deny": "拒绝",
+    "openDsh": "打开 DSH"
+  },
+  "errors": {
+    "unauthorized": "鉴权失败",
+    "stale": "审批已失效",
+    "badRequest": "请求格式错误"
+  }
+}

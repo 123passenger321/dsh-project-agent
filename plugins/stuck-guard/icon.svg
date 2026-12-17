@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="卡死自愈">
+  <path d="M27.53 23.5 A11 11 0 1 1 27.53 12.5" fill="none" stroke="#3b82f6" stroke-width="3" stroke-linecap="round"/>
+  <path d="M27.53 12.5 L23.05 9.9 L27.55 7.3 Z" fill="#3b82f6"/>
+  <rect x="13" y="13" width="10" height="10" rx="2" fill="#c0504a"/>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Peak/off-peak pricing strip",
+    "description": "Shows whether DeepSeek tokens are billed at the peak or off-peak rate right now, plus a countdown to the next switch, under the Conversation view tabs."
+  }
+}

@@ -1,0 +1,4 @@
+- insert:
+    - id: context-packer
+      name: '@local/context-packer'
+      config: {}

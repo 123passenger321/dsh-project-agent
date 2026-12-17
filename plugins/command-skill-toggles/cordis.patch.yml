@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-command-skill-toggles
+      name: '@local/dsh-command-skill-toggles'

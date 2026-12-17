@@ -1,0 +1,6 @@
+# 小贴（Xiaotie）Host 插件补丁：只插入一个插件行。
+# 由 xiaotie/scripts/install.ps1 安装进 DSH profile；重启 DSH 后生效。
+- insert:
+    - id: xiaotie
+      name: '@local/xiaotie'
+      config: {}

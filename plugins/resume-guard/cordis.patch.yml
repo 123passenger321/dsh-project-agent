@@ -1,0 +1,17 @@
+- insert:
+    - id: dsh-resume-guard
+      name: '@local/dsh-resume-guard'
+      config:
+        enabled: true
+        autoResume: true
+        maxAutoResume: 3
+        maxResumesPerHour: 8
+        firstDelayMs: 5000
+        backoffFactor: 4
+        maxDelayMs: 120000
+        resumeOnRestore: true
+        restoreMaxAgeHours: 24
+        resumeSubagents: false
+        resumeSilentStops: false
+        writeReport: true
+        includeInPrompt: true

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Context packer",
+    "description": "Reads other conversations and local files, then packs them into one context document a new task can read."
+  }
+}

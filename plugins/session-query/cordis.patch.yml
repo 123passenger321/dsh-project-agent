@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-session-query
+      name: '@local/dsh-session-query'
+      config:
+        enabled: true

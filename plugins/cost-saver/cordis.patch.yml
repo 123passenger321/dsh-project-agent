@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-cost-saver3
+      name: '@local/dsh-cost-saver3'
+      config:
+        enabled: true

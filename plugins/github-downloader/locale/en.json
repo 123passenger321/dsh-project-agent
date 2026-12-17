@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GitHub Downloader",
+    "description": "Download files from GitHub in several ways: raw links, GitHub API (file or directory), repository zip archives, release assets, gists and sparse git clones. When GitHub is unreachable directly, the plugin starts and uses the local Clash proxy (7897) automatically. Every download, network switch and skill search is recorded in a work trace (~/.dsh/github-downloader/activity.jsonl). Supports private-repo tokens, batches, progress and history; also assesses a task and searches GitHub for reusable skills/agents, downloading whatever is missing (github_ensure / autoDownload). Files go to your chosen folder with a .github-downloader.json manifest."
+  }
+}

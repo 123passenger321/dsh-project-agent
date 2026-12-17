@@ -1,0 +1,23 @@
+{
+  "name": "@local/dsh-multi-command",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node test/multi.test.mjs && node test/split.test.mjs"
+  },
+  "type": "module",
+  "description": "Run several DSH slash commands from one /multi invocation (separate with ;; or newlines).",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

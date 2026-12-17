@@ -1,0 +1,25 @@
+{
+  "name": "@local/context-packer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads other DSH conversations and local files, and packs them into one context document for a new task's AI.",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "lib/*.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

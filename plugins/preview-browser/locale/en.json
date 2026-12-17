@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Preview browser mode",
+    "description": "Adds a browser-like experience to document previews: one-click fullscreen (Esc to exit), Ctrl+wheel or Ctrl+plus/minus zoom, and a bottom bar listing every open preview page with switch and close controls."
+  }
+}

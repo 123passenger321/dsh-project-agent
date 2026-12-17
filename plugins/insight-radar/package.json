@@ -1,0 +1,48 @@
+{
+  "name": "@local/dsh-insight-radar",
+  "version": "1.4.3",
+  "private": true,
+  "type": "module",
+  "description": "疑点雷达：任务内自学习 + 联网关注最新内容 + 疑点提醒（DSH 右侧栏入口）",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib/*.mjs",
+    "cordis.patch.yml",
+    "README.md",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check client.js && node --check lib/core.mjs",
+    "test": "node --test test/core.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "plugin",
+    "learning",
+    "watch",
+    "insight"
+  ],
+  "license": "UNLICENSED"
+}

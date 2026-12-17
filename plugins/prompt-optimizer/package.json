@@ -1,0 +1,23 @@
+{
+  "name": "@local/dsh-prompt-optimizer",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One-click prompt optimizer for the DSH composer: rewrites the draft into a structured, executable prompt and exposes the same operation as the optimize_prompt tool.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "README.md", "locale/*.json"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+- insert:
+    - id: dsh-stuck-guard
+      name: '@local/dsh-stuck-guard'
+      config:
+        enabled: true
+        repeatLimit: 3
+        repeatWindowMinutes: 10
+        pingPongCycles: 3
+        stallMinutes: 10
+        stallCancelMinutes: 30
+        cancelAfterCorrections: 2
+        pollSeconds: 30
+        language: zh
+        includeInPrompt: true

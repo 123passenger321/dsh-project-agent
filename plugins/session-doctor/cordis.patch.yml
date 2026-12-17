@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-session-doctor
+      name: '@local/dsh-session-doctor'
+      config:
+        enabled: true
+        autoRepair: true
+        maxAgeDays: 30
+        startupDelayMs: 8000

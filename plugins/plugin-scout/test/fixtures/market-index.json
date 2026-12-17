@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "title": { "en": "Fixture Index", "zh": "测试索引" },
+  "description": { "en": "Fixture plugin index for tests.", "zh": "供测试使用的插件索引。" },
+  "metadata": {
+    "categories": {
+      "memory": { "title": { "en": "Memory", "zh": "记忆" } },
+      "browser": { "title": { "en": "Browser", "zh": "浏览器" } },
+      "docs": { "title": { "en": "Docs", "zh": "文档" } },
+      "tools": { "title": { "en": "Tools", "zh": "工具" } }
+    },
+    "labels": {
+      "official": { "title": { "en": "Official", "zh": "官方" } }
+    },
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "@test/dsh-project-memory",
+      "title": "bob/dsh-project-memory",
+      "description": {
+        "en": "Project memory for dsh: session todos and file reads auto-condense into cross-session task records.",
+        "zh": "为 dsh 提供项目级持久记忆：会话待办与读过的文件自动沉淀为跨会话任务记录，任务与文件自动关联。"
+      },
+      "homepage": "https://github.com/bob/dsh-project-memory",
+      "repository": { "url": "https://github.com/bob/dsh-project-memory" },
+      "metadata": { "category": "memory", "keywords": ["memory", "project"], "labels": [], "sortKeys": {} },
+      "versions": [
+        {
+          "version": "0.3.1",
+          "publishTimestamp": 1793000000,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.0" }
+        }
+      ]
+    },
+    {
+      "name": "dsh-web-agent",
+      "title": "alice/dsh-web-agent",
+      "description": {
+        "en": "Browser automation plugin: click, type and screenshot web pages from dsh tools.",
+        "zh": "浏览器自动化插件：让 dsh 工具点击、输入并截图网页。"
+      },
+      "homepage": "https://github.com/alice/dsh-web-agent",
+      "repository": { "url": "https://github.com/alice/dsh-web-agent" },
+      "metadata": { "category": "browser", "keywords": ["browser", "automation"], "labels": ["official"], "sortKeys": {} },
+      "versions": [
+        {
+          "version": "1.2.0",
+          "publishTimestamp": 1793000000,
+          "source": { "type": "git", "url": "https://github.com/alice/dsh-web-agent.git", "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "path": "packages/plugin" },
+          "engines": {}
+        },
+        {
+          "version": "1.1.0",
+          "publishTimestamp": 1792000000,
+          "source": { "type": "git", "url": "https://github.com/alice/dsh-web-agent.git", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+          "engines": {}
+        }
+      ]
+    },
+    {
+      "name": "broken-entry-missing-versions",
+      "title": "broken/no-versions",
+      "description": { "en": "Broken fixture entry.", "zh": "坏的测试条目。" },
+      "metadata": {}
+    }
+  ]
+}

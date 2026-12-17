@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-tab-tearoff
+      name: '@local/dsh-tab-tearoff'

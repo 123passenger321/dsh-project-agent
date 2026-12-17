@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Resume Guard",
+    "description": "Saves a checkpoint when a long task stops abnormally (model request failure, truncated output, process interruption), resumes it a bounded number of times, and writes a human-readable interruption report when automatic recovery is exhausted."
+  }
+}

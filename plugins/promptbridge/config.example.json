@@ -1,0 +1,45 @@
+{
+  "llm": {
+    "base_url": "https://api.deepseek.com",
+    "api_key": "",
+    "model": "deepseek-chat",
+    "temperature": 0.3,
+    "max_tokens": 2000,
+    "timeout_s": 120
+  },
+  "profiles": [
+    {
+      "id": "demo-ai",
+      "name": "内置演示目标（无需任何软件）",
+      "kind": "demo",
+      "demo_config": {
+        "persona": "一位严谨、话不多但会认真回答的技术顾问",
+        "latency_ms": 1200
+      }
+    },
+    {
+      "id": "deepseek-desktop",
+      "name": "DeepSeek 桌面版",
+      "kind": "desktop",
+      "window_title": "DeepSeek",
+      "process_name": "DeepSeek.exe",
+      "input_box": null,
+      "chat_region": null,
+      "exclude_regions": [],
+      "send_key": "enter",
+      "send_button": null,
+      "read_mode": "ocr",
+      "reply_timeout_ms": 180000,
+      "settle_ms": 1500,
+      "poll_ms": 700,
+      "ocr_lang": "zh-Hans-CN",
+      "focus_wait_ms": 400,
+      "stabilize_before_send": true
+    }
+  ],
+  "settings": {
+    "port": 8765,
+    "default_max_rounds": 6,
+    "host": "127.0.0.1"
+  }
+}

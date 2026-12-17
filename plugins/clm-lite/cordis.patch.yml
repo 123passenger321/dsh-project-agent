@@ -1,0 +1,6 @@
+- insert:
+    - id: dsh-clm-lite4
+      name: '@local/dsh-clm-lite4'
+      config:
+        enabled: true
+        allowWrite: true

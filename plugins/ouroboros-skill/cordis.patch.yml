@@ -1,0 +1,4 @@
+# 把 Ouroboros 规格优先流程作为 DSH 技能放到斜杠菜单的「技能」区。
+- insert:
+    - id: ouroboros-skill
+      name: '@local/dsh-ouroboros-skill'

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "GitHub 下载器",
+    "description": "在右侧栏里用多种方式下载 GitHub 上的文件：raw 直链、GitHub API（文件/目录）、仓库 zip 解包、Release 资产、Gist，以及 git 稀疏克隆。GitHub 直连超时时自动拉起并走 Clash 代理（7897）；每次下载、网络切换和技能检索都会写入工作痕迹（~/.dsh/github-downloader/activity.jsonl）。支持私有库 Token、批量下载、进度与历史，插件还会对任务做评估并在 GitHub 上检索可用的 skill / agent，缺什么直接下载（github_ensure / autoDownload）。下载文件保存在你指定的目录，清单写入 .github-downloader.json。"
+  }
+}

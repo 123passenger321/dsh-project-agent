@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-command-labels-zh
+      name: '@local/dsh-command-labels-zh'

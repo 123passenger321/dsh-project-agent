@@ -1,0 +1,12 @@
+{
+  "name": "plugin-scout",
+  "description": "按任务需求自动发现并安装有极大提升的插件，然后直接调用",
+  "status": "检测环境、索引、GitHub 限流与插件管理服务",
+  "find": "分析任务需求，搜索市场索引 / 精选列表 / GitHub，评分出候选",
+  "inspect": "安装前体检：bundle、会加哪些工具、安全风险、固定安装规格",
+  "install": "固定版本/提交安装插件（需确认 + 会话审批）",
+  "invoke": "调用已安装插件注册的工具",
+  "auto": "一条链：分析 → 发现 → 评分 → 安装 → 调用",
+  "list": "查看由 plugin-scout 安装的插件台账",
+  "remove": "卸载由 plugin-scout 安装的插件"
+}

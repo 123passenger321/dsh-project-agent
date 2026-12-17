@@ -1,0 +1,39 @@
+{
+  "name": "@local/dsh-contract-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 运行时契约兜底：Session.append 边界把非 UserMessage 值归一化或提前拒绝，给已核实公开方法加参数类型校验，并提供会话日志扫描/安全修复工具。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "README.md",
+    "test/*.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check test/guard.test.mjs",
+    "test": "node --test test/guard.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "cordis",
+    "plugin",
+    "contract",
+    "session",
+    "guard",
+    "zstd"
+  ],
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,3 @@
+- insert:
+    - id: risky-plugin
+      name: '@test/risky-plugin'

@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-multi-command
+      name: '@local/dsh-multi-command'

@@ -1,0 +1,24 @@
+{
+  "name": "@local/dsh-clm-lite4",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "description": "CLM 一次性压缩：surfaceOp 用 surface 节点端点，并携带 sourceEventSeqs。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

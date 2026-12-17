@@ -1,0 +1,35 @@
+{
+  "name": "@local/dsh-capability-guard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 本机插件：常驻「能力优先」纪律——开工先匹配已装 skill/插件，阶段复检，防止长会话退化为裸手写。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --check index.js"
+  },
+  "keywords": [
+    "dsh",
+    "cordis",
+    "plugin",
+    "capability",
+    "skill"
+  ],
+  "license": "UNLICENSED"
+}

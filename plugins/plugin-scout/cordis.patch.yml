@@ -1,0 +1,20 @@
+# plugin-scout：把「按任务找插件 → 装插件 → 用插件」做成一条链。
+# 默认配置都在 lib/config.mjs 里；需要改时取消注释覆盖。
+- insert:
+    - id: plugin-scout
+      name: '@local/plugin-scout'
+      config:
+        # 插件市场索引（format 1 JSON），按顺序回退；第一个成功即停
+        # indexes:
+        #   - https://unpkg.com/dsh-plugin-catalog/index.json
+        #   - https://cdn.jsdelivr.net/npm/dsh-plugin-catalog/index.json
+        # 精选列表仓库（owner/repo），用于发现未被索引收录的插件
+        # hubs:
+        #   - 0xsline/awesome-deepseek-harness
+        # 「极大提升」阈值（0-100）
+        # minBoostScore: 80
+        # 只允许这些 GitHub owner 的插件（空数组表示不限制）
+        # allowedOwners: []
+        # GitHub Token 不要写在这里，用环境变量 GITHUB_TOKEN 或 DSH 凭据 plugin-scout.github
+        # 自动安装（危险）：默认 false，必须在会话里显式 confirm:true
+        # autoInstall: false

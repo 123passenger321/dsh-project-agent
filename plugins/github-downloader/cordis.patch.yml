@@ -1,0 +1,16 @@
+# 由 @local/dsh-github-downloader 的 bundle 层插入；config 可在此覆盖。
+- insert:
+    - id: dsh-github-downloader
+      name: '@local/dsh-github-downloader'
+      config:
+        enabled: true
+        defaultDest: ''
+        maxArchiveMB: 512
+        requestTimeoutMs: 120000
+        concurrency: 2
+        autoDownload: true
+        autoDownloadMax: 2
+        autoDownloadDest: ''
+        includeInPrompt: true
+        autoInstall: false
+        extraHosts: []

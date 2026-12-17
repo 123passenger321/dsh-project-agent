@@ -1,0 +1,23 @@
+{
+  "type.label": "插话",
+  "guide.title": "插话",
+  "guide.description": "主线之外小声插一句：会读主线，但不计入后续上下文",
+  "notice": "旁听席 · 会读主线，但不计入上下文",
+  "empty.title": "在主线之外，小声说一句",
+  "empty.hint": "它会读主对话最近几条作为背景，但这里说的话不会写回主线，也不会成为后续上下文。",
+  "composer.placeholder": "写一句插话。Enter 发送，Shift+Enter 换行",
+  "composer.hint": "Enter 发送",
+  "state.loading": "正在读取…",
+  "state.thinking": "正在想…",
+  "action.send": "发送",
+  "action.clear": "清空",
+  "action.clearConfirm": "再点一次清空",
+  "action.copy": "复制",
+  "action.copied": "已复制",
+  "tool.label": "插话",
+  "tool.title": "打开插话：会读主线，但不进上下文",
+  "toggle.readMain": "读主线",
+  "context.prefix": "已带 ",
+  "context.suffix": " 条主线片段（只读）",
+  "error.prefix": "插话出错："
+}

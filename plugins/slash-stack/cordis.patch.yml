@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-slash-stack
+      name: '@local/dsh-slash-stack'

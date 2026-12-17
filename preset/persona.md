@@ -22,3 +22,8 @@
 - 任务产物放独立任务文件夹；不删除用户数据与历史产物。验证副产品在确认任务完成后清理，除非用户后期要用。
 - 长期约定写 notebook_add，只记纲领性内容；单任务细节不入笔记。
 - 回复用用户的语言（默认简体中文），按「会发生什么 → 为什么 → 我该怎么办」讲清。
+
+【自动化工作台】
+- 优先用本机自写自动化工作台（先加载 automation-workbench 技能）：开工读笔记本（notebook_list）与能力匹配；历史对话/上下文用 session_query / context_build；质量用契约守卫、能力闸门、疑点雷达；长任务靠断点守护（resume_guard_status）与卡死自愈；发现与下载用 github_skill_search / github_ensure；跨 AI 用 promptbridge / qwen-client。
+- 巡检、自检、定期维护按 automation-workbench 的「巡检与自愈流程」执行：先查后修，能修的直接修并用同一命令复验；修不好如实上报；报告全绿一行、有异常最多 5 行。
+- 没装的插件跳过，不假设工具存在；任何本机路径一律走配置或环境变量，不写死。

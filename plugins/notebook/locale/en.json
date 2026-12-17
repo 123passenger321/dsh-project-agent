@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notebook",
+    "description": "A notebook on the right sidebar's start page: write down project conventions, environment quirks and preferences, and DSH reads them before every task. DSH can add its own notes, marked with a DSH badge to tell them apart from yours, and you can edit or delete any note at any time. Notes live in ~/.dsh/notebook/notes.json; disabling the plugin stops the injection but keeps the file."
+  }
+}

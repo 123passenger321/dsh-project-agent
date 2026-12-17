@@ -1,0 +1,70 @@
+# plugins/ · 自写自动化工作台插件
+
+这套插件是项目总管配套的「自动化工作台」，都在仓库里以 DSH bundle 形式提供，按需安装即可（不用全装）。与 DSH **0.3.0-rc.3** 对齐；不同版本的行为以 DSH 自身为准。
+
+## 怎么安装
+
+- 在 DSH 插件页（Plugins → 添加插件）选择下表的「安装目录」；或
+- 在支持 `plugin_manager` 的会话里：`plugin_manager({ action: 'install_bundle', target: '<仓库绝对路径>/plugins/<slug>' })`。
+
+注意两个「子目录即 bundle」的例外：
+- `promptbridge` → 安装 `plugins/promptbridge/dsh-plugin`（Python 包 `pb/` 在旁边，不能只拷走 dsh-plugin）；
+- `xiaotie` → 安装 `plugins/xiaotie/plugin`（悬浮贴脚本 `overlay/` 在旁边）。
+
+其余目录根即 bundle。没装的插件对应工具不可用，不影响项目总管本体和其它插件。
+
+## 目录
+
+### 质量与自愈
+| 目录 | 作用 |
+|---|---|
+| `capability-guard` | 能力优先闸门：常驻「开工先匹配已装 skill/插件、阶段复检」的纪律，防长会话退化为裸手写 |
+| `bugfix-guard` | 缺陷修复类指令先自查再动手；信息不足先反问（最多 3 问、附默认假设），提供 `/selfcheck`、`/clarify` |
+| `contract-guard` | 运行时契约兜底 + 会话日志扫描/安全修复工具（`contract_guard_scan` / `contract_guard_status`） |
+| `resume-guard` | 断点守护：长任务异常中断时保存断点、有限次自动续跑，用尽后留下中文中断档案（`resume_guard_status`） |
+| `stuck-guard` | 卡死自愈：模型重复工具调用/长时间停滞/输出复读时纠错、折叠重复段或取消卡死轮次 |
+| `session-doctor` | 会话日志体检与自愈：启动时扫描并修复损坏的会话日志，保留备份 |
+| `insight-radar` | 疑点雷达：任务内自学习、联网关注（可选 GitHub/arXiv/OpenAlex 等来源）、疑点/学习卡片提醒 |
+
+### 上下文与省 token
+| 目录 | 作用 |
+|---|---|
+| `notebook` | 双方可写的长期笔记本：每个模型步骤前注入，右侧栏可编辑 |
+| `context-packer` | 上下文打包器：把历史对话 + 本地文件压成一份上下文包（handoff） |
+| `session-query` | 会话内查询：检索当前会话（含已压缩掉的）历史，只返回精简片段 |
+| `session-search` | 对话搜索：按关键词查当前工作区全部历史会话，右侧栏面板 |
+| `cost-saver` | 省钱（v3）：新 system 消息用 replace 覆盖上一条，避免系统提示每轮重复累积 |
+| `clm-lite` | 一次性上下文压缩（实验；`clm_probe` / `clm_compact`） |
+| `token-lean` | 常驻输出精简指令：每轮追加「token 至少 -35%、质量不降」约束 |
+| `prompt-optimizer` | 一键提示词优化：把草稿改写成结构化可执行提示词（`optimize_prompt`） |
+| `multi-command` | `/multi` 一次连续运行多个斜杠指令 |
+
+### 发现与外部工具
+| 目录 | 作用 |
+|---|---|
+| `github-downloader` | GitHub 下载（raw/API/zip/Release/Gist/git）+ 直连失败自动走本机 Clash + 工作痕迹 + 缺能力先搜后下/装（`github_ensure` / `github_skill_search` / `github_download` / `github_install`） |
+| `plugin-scout` | 插件发现：按需求到插件市场/GitHub 检索候选、健康检查与评分、固定版本安装 |
+| `promptbridge` | 桌面 AI 自动多轮对话桥（Python + Windows OCR）：`promptbridge_*` 工具；需 Python 3，可设 `PROMPTBRIDGE_PYTHON` |
+| `ouroboros-skill` | 把 Ouroboros「规格优先」流程注册为 DSH 技能（需本机装 Ouroboros） |
+| `xiaotie` | 「小贴」桌面悬浮状态贴的 Host 插件（本地桥 + 状态 + 审批桥接）；Windows 桌面使用，可用 `DSH_XIAOTIE_NO_SPAWN=1` 关闭自动拉起 |
+
+### 界面 / 效率
+| 目录 | 作用 |
+|---|---|
+| `glossary` | 术语点击解释：对话里的专有名词可点击看短释义 |
+| `command-labels-zh` | 斜杠命令/技能菜单的中文显示名（仅浏览器端，刷新生效） |
+| `command-skill-toggles` | 输入框上方「指令」「技能」按钮：逐项开关、批量启停 |
+| `aside` | 右侧「插话」：不进入主线上下文的旁支小对话 |
+| `preview-browser` | 预览浏览器模式：文档预览全屏、缩放、底部多页面栏 |
+| `peak-valley` | DeepSeek 峰谷计价标记（峰/谷时段小标签） |
+| `tab-tearoff` | 右侧栏页签拖出为大浮窗、溢出滚动 |
+| `draft-keep` | 切换会话时保住输入框草稿图片与附件 |
+| `slash-advance` | 斜杠输入交互：`/` 出菜单、执行后重开菜单 |
+| `slash-stack` | 指令像技能一样插入成可叠加文本，回车走 `/multi` |
+| `bsb-right-only` | 把第三方 `dsh-better-sidebar` 的底部工作台并入 DSH 原生右侧栏（需先装 `dsh-better-sidebar`） |
+
+## 说明
+
+- 未收录：`@local/cowork`（依赖本机的 Kimi 控制通道与私有路径，不适合直接公开）。
+- 这些插件最初是围绕 DSH 0.3.0-rc.3 写的本机增强，包含对 DSH 内部行为的补丁/钩子；升级 DSH 后可能失效，装前请先确认版本兼容。
+- 每个插件保留其原有 README / 测试（如有）。个别原 README 里的示例路径已改成 `<本目录>`、`<you>` 等占位；代码里依赖本机位置的地方已改成环境变量/配置或常见默认值。

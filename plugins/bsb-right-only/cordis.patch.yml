@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-bsb-right-only
+      name: '@local/dsh-bsb-right-only'

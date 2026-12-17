@@ -1,13 +1,14 @@
 # dsh-project-agent
 
-给 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 用的两个独立增强包：
+给 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 用的项目工作增强包：
 
 | 目录 | 是什么 | 给谁 |
 |---|---|---|
 | [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置 PTC 之上固化一整套项目工作方式，并附带 `project-lead` 技能 | 想让 DSH 当项目总管的人 |
 | [`forge-github-win-fix/`](forge-github-win-fix/README.md) | **代码评审 Windows 修复**：修掉 Windows 上「代码评审」页读取 GitHub 列表失败的问题 | 在 Windows 上用 DSH「代码评审」页的人 |
+| [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（30+ 个 DSH bundle）：笔记本、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、疑点雷达、省 token、GitHub 下载器、插件侦察、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
 
-两个 bundle 互不依赖，可以只装一个。
+三部分互不依赖，可以只装需要的。
 
 ## 项目总管（`preset/`）做了什么
 
@@ -19,6 +20,7 @@
 - **独立核验、真实性优先**：结论依赖真实产物/数字/命令输出时必须取证；实现者不能兼任审查者；未验证不报通过。
 - **跨 AI 协同只认真实调用**：`cowork_*`、`promptbridge_*`、`qwen-client` 等要留溯源证据、必要时活体检测；不把单侧结果说成双模型结果。
 - **省 token 与交付**：短输出、精炼证据、大文件先检索/摘要、handoff 交接；`present` 交付文件 + 证据（路径/命令/退出码）+ 未验证项与风险；任务产物放独立文件夹、副产物事后清理、长期约定只记纲领进笔记本。
+- **自动化工作台**：配套 `automation-workbench` 技能，写明 `plugins/` 里自写插件的按阶段用法与「巡检与自愈流程」（插件健康检查/热重载、会话日志体检、守卫状态、定时任务核对、产物卫生、短报告格式）。
 - 技能目录从当前 profile 动态解析；**不含任何写死的本机路径**。
 - 检测到当前 profile 装了 `@local/cowork` 时，自动挂上 `cowork_*` 工具；没装则跳过。
 
@@ -46,6 +48,10 @@ gh auth login
 - Node.js ≥ 20 与 pnpm / npm（安装修复包依赖与跑测试用）
 
 ## 安装
+
+### 0) 自动化工作台插件（可选，按需）
+
+`plugins/` 下每个子目录是一个独立 DSH bundle，在 DSH 插件页添加对应目录，或用 `install_bundle` 指向它即可；目录说明与安装例外见 [`plugins/README.md`](plugins/README.md)。建议至少装：`notebook`、`capability-guard`、`resume-guard`、`stuck-guard`、`token-lean`、`context-packer`、`insight-radar`、`github-downloader`。
 
 ### 1) 项目总管 preset
 
@@ -78,7 +84,8 @@ pnpm install --prod    # 或 npm install --omit=dev
 - `preset/` 的技能目录在加载时从当前 profile 解析（`@local/dsh-project-agent/package.json` 所在目录 + `skills/`），不写死任何用户名或盘符。
 - 可选 `@local/cowork` 行在运行期检测：能解析到 `@local/cowork` 才挂载。
 - `forge-github-win-fix/` 不改源码即可自定义：在 DSH 插件页该插件的配置里改 `ghCommand`（例如 `gh` 不在 PATH 时填绝对路径）或加 `hosts`（GitHub Enterprise），其余上限与内置版本一致。
-- 改 persona / 技能：编辑 `preset/cordis.patch.yml`（同步 `persona.md`）或 `preset/skills/project-lead/SKILL.md`，然后在插件页重载/重装 bundle；新会话生效。
+- 改 persona / 技能：编辑 `preset/cordis.patch.yml`（同步 `persona.md`）或 `preset/skills/*/SKILL.md`（`project-lead`、`automation-workbench`），然后在插件页重载/重装 bundle；新会话生效。
+- 自写插件里的可配置项：`INSIGHT_TRAINING_RUNS`（疑点雷达的可选训练目录）、`PROMPTBRIDGE_PYTHON`（PromptBridge 的 Python）、`DSH_XIAOTIE_NO_SPAWN` / `DSH_XIAOTIE_OVERLAY`（小贴是否/从哪里拉起悬浮贴）、Clash 可执行路径（GitHub 下载器设置）、`OUROBOROS_EXE` / PATH 中的 `ouroboros`。都不写死本机路径。
 - 团队与跨 AI 能力来自宿主侧 DSH 插件（如 `@nanmicoder/dsh-agent-teams`、cowork、promptbridge 等）：装了就可用，没装不影响 preset 本体。
 
 ## 验证

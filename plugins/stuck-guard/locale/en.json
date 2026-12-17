@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Stuck Guard",
+    "description": "Detects when a model keeps retrying the same tool call or ping-pongs between two identical-argument steps, then denies the repeat, cancels a stalled turn, and injects a short corrective prompt. Alternating stat→remove on different files is not treated as a loop."
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@local/xiaotie",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "小贴（Xiaotie）：DSH 桌面悬浮状态贴的 Host 插件——本地桥、会话状态、审批桥接与自动拉起。",
+  "exports": {
+    ".": "./index.js",
+    "./lib/*.mjs": "./lib/*.mjs",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "lib",
+    "locale",
+    "icon.svg"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

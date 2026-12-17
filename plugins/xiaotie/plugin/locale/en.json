@@ -1,0 +1,36 @@
+{
+  "meta": {
+    "title": "Xiaotie",
+    "description": "An always-on-top DSH desktop status sticker: working state, approval requests, adjustable opacity."
+  },
+  "name": "Xiaotie",
+  "description": "An always-on-top DSH desktop status sticker: working state, approval requests, adjustable opacity.",
+  "activity": {
+    "turn/start": "Turn started",
+    "turn/end": "Turn finished",
+    "user/message": "Instruction received",
+    "assistant/message": "Generating reply",
+    "tool/result": "Tool finished",
+    "approval/asked": "Waiting for approval",
+    "approval/decided": "Approval handled"
+  },
+  "phase": {
+    "idle": "Idle",
+    "working": "Working"
+  },
+  "status": {
+    "idle": "Idle",
+    "working": "Working",
+    "dshNotRunning": "DSH is not running",
+    "bridgeDisconnected": "Bridge disconnected",
+    "approvalTitle": "Approval request",
+    "allow": "Allow",
+    "deny": "Deny",
+    "openDsh": "Open DSH"
+  },
+  "errors": {
+    "unauthorized": "unauthorized",
+    "stale": "stale",
+    "badRequest": "bad request"
+  }
+}

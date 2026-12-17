@@ -1,0 +1,35 @@
+{
+  "name": "@local/dsh-draft-keep",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keep the composer draft attachments (images/files) alive when switching conversations: a draft with attachments retains its Session scope, so the same input shell and thumbnails survive.",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-api-session-controller"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

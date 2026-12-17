@@ -1,0 +1,38 @@
+{
+  "name": "@local/dsh-slash-advance",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node test/slash-handler.test.mjs"
+  },
+  "type": "module",
+  "description": "Composer UX: on / in a pending command chip, execute it and reopen the command menu; neutralize a stale demote patch.",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-commands"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

@@ -1,0 +1,7 @@
+- insert:
+    - id: dsh-capability-guard
+      name: '@local/dsh-capability-guard'
+      config:
+        enabled: true
+        includeInPrompt: true
+        promptOrder: 41

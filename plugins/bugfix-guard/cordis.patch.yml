@@ -1,0 +1,8 @@
+- insert:
+    - id: dsh-bugfix-guard
+      name: '@local/dsh-bugfix-guard'
+      config:
+        enabled: true
+        includeInPrompt: true
+        language: zh
+        logEvents: true

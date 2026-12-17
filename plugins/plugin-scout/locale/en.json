@@ -1,0 +1,12 @@
+{
+  "name": "plugin-scout",
+  "description": "Discover, score, install and invoke DSH plugins that would greatly boost the current task",
+  "status": "Check environment, indexes, GitHub rate limit and the plugin manager",
+  "find": "Analyze the task, search market indexes / curated lists / GitHub, and score candidates",
+  "inspect": "Pre-install health check: bundle, added tools, security flags, pinned install spec",
+  "install": "Install a plugin with a pinned version/commit (confirmation + approval required)",
+  "invoke": "Invoke a tool registered by an installed plugin",
+  "auto": "One pipeline: analyze -> discover -> score -> install -> invoke",
+  "list": "List plugins installed by plugin-scout",
+  "remove": "Uninstall a plugin installed by plugin-scout"
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@local/dsh-bsb-right-only",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "把 dsh-better-sidebar 的底部工作台并入 DSH 原生右侧栏：隐藏底部面板与开关，把底部已打开的页签迁移到右侧栏。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED"
+}

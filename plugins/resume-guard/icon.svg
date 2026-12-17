@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="断点守护">
+  <path d="M18 4 L30 9 V18 C30 25 24.5 30 18 32 C11.5 30 6 25 6 18 V9 Z" fill="none" stroke="#2f9e6e" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M12 19.5 L16 23.5 L24.5 13.5" fill="none" stroke="#2f9e6e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="26.5" cy="9.5" r="3.2" fill="#c0504a"/>
+</svg>

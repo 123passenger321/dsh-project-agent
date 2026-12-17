@@ -1,0 +1,13 @@
+{
+  "name": "@local/dsh-session-query",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "会话内查询工具：检索当前会话已发生的对话（含被压缩掉的历史段），只返回精简片段，几乎不占上下文。",
+  "main": "index.js",
+  "exports": { ".": "./index.js" },
+  "files": ["index.js", "cordis.patch.yml", "README.md"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

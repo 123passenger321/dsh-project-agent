@@ -1,0 +1,23 @@
+{
+  "type.label": "Aside",
+  "guide.title": "Aside",
+  "guide.description": "A side conversation that reads the main thread but never enters its context",
+  "notice": "Side channel - reads the main thread, never writes back",
+  "empty.title": "Say it aside, off the main thread",
+  "empty.hint": "It reads the latest main-thread messages as read-only background, but nothing written here goes back or becomes later context.",
+  "composer.placeholder": "Type an aside. Enter sends, Shift+Enter breaks the line",
+  "composer.hint": "Enter to send",
+  "state.loading": "Loading…",
+  "state.thinking": "Thinking…",
+  "action.send": "Send",
+  "action.clear": "Clear",
+  "action.clearConfirm": "Click again to clear",
+  "action.copy": "Copy",
+  "action.copied": "Copied",
+  "tool.label": "Aside",
+  "tool.title": "Open Aside: reads the main thread, never enters its context",
+  "toggle.readMain": "Read main",
+  "context.prefix": "Read ",
+  "context.suffix": " context messages (read-only)",
+  "error.prefix": "Aside error: "
+}

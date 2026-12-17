@@ -1,0 +1,41 @@
+{
+  "name": "@local/dsh-stuck-guard",
+  "version": "0.2.2",
+  "private": true,
+  "type": "module",
+  "description": "DSH 本机插件：发现模型重复工具调用、长时间停滞或输出复读时自动纠错、折叠重复段或取消卡死轮次。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "test/*.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --check index.js && node --check test/guard.test.mjs && node --check test/integration.test.mjs && node --check test/stream-guard.test.mjs",
+    "test": "node --test test/guard.test.mjs test/integration.test.mjs test/stream-guard.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "cordis",
+    "plugin",
+    "stuck-guard",
+    "self-healing"
+  ],
+  "license": "UNLICENSED"
+}
