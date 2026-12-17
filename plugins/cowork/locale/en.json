@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cowork dual-model collaboration",
+    "description": "Splits a task into weighted subtasks, runs DSH and Kimi in parallel, then arbitrates and fuses them into one maximized result."
+  }
+}

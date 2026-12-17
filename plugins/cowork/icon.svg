@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Cowork 双模型协同">
+  <circle cx="9.2" cy="12" r="6.1" opacity="0.9" />
+  <circle cx="14.8" cy="12" r="6.1" opacity="0.55" />
+  <path d="M12 6.35v11.3" opacity="0.35" stroke-dasharray="1.4 2.2" />
+</svg>

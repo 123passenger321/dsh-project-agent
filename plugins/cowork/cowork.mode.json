@@ -1,0 +1,66 @@
+{
+  "$comment": "Cowork 模式默认配置：DSH 侧用宿主账号模型（host-llm），Kimi 侧用 kimi-control 连接正在运行的 Kimi Work 官方本机控制通道。无窗口、无 OCR、无需额外 API Key；每次调用独立会话并按 turnId 接收本轮最终回答。Kimi 端点按 KIMI_CONTROL_ENDPOINT_FILE / DAIMON_CONFIG_PATH / KIMI_SHARE_DIR 或默认 ~/.kimi/daimon/agents/main/state-root.lock 解析（不要提交 state-root.lock）。promptbridge 仍保留为显式回退车道。",
+  "sides": {
+    "dsh": {
+      "label": "DSH",
+      "role": "工程实现、代码审查、结构化分析、工具调用",
+      "lane": {
+        "type": "host-llm",
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "timeoutMs": 240000
+      }
+    },
+    "kimi": {
+      "label": "Kimi",
+      "role": "长上下文通读、中文写作、资料归纳、翻译润色",
+      "lane": {
+        "type": "kimi-control",
+        "model": "Kimi Work（当前模型）",
+        "endpointFile": "",
+        "timeoutMs": 240000,
+        "permissionMode": "manual",
+        "archiveAfter": false
+      }
+    }
+  },
+  "weights": {
+    "kimiMinShare": 0.45,
+    "evidence": {
+      "enabled": true,
+      "influence": 0.25
+    }
+  },
+  "routing": {
+    "kimiPolicy": "auto",
+    "longContextChars": 3000,
+    "importance": {
+      "highThreshold": 0.68,
+      "lowThreshold": 0.45,
+      "forceKimi": true
+    },
+    "dominance": {
+      "minKimiShare": 0.45
+    },
+    "circuitBreaker": {
+      "enabled": true,
+      "window": 6,
+      "minAttempts": 3,
+      "minOkRate": 0.34
+    }
+  },
+  "limits": {
+    "kimiMaxCallsPerRun": 4,
+    "kimiTimeBudgetMs": 360000,
+    "replyQualityGate": true,
+    "concurrency": 2
+  },
+  "output": {
+    "perTaskFolder": true
+  },
+  "fusion": {
+    "allowSingleSide": false,
+    "synthesize": true,
+    "synthSide": "dsh"
+  }
+}

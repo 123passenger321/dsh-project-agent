@@ -2,6 +2,8 @@
 
 这套插件是项目总管配套的「自动化工作台」，都在仓库里以 DSH bundle 形式提供，按需安装即可（不用全装）。与 DSH **0.3.0-rc.3** 对齐；不同版本的行为以 DSH 自身为准。
 
+**首选搭配**：`notebook`（笔记本）、`aside`（插话）、`insight-radar`（疑点雷达）、`capability-guard`、`resume-guard`、`stuck-guard`、`token-lean`、`context-packer`、`github-downloader`。
+
 ## 怎么安装
 
 - 在 DSH 插件页（Plugins → 添加插件）选择下表的「安装目录」；或
@@ -46,6 +48,7 @@
 | `plugin-scout` | 插件发现：按需求到插件市场/GitHub 检索候选、健康检查与评分、固定版本安装 |
 | `promptbridge` | 桌面 AI 自动多轮对话桥（Python + Windows OCR）：`promptbridge_*` 工具；需 Python 3，可设 `PROMPTBRIDGE_PYTHON` |
 | `ouroboros-skill` | 把 Ouroboros「规格优先」流程注册为 DSH 技能（需本机装 Ouroboros） |
+| `cowork` | **Kimi 协同模板（可离线复现）**：DSH × Kimi 双模型流水线，按权重拆子任务、双车道仲裁融合、溯源与自愈；`node plugins/cowork/cli.mjs --demo "<任务>"` 离线复现；真实跑道要 Kimi Work 本机控制端点（`KIMI_CONTROL_ENDPOINT_FILE` / `KIMI_SHARE_DIR` / `DAIMON_CONFIG_PATH`，默认 `~/.kimi/daimon/agents/main/state-root.lock`）或 Kimi API Key（`MOONSHOT_API_KEY`）；安装本目录还会新增「Cowork 协同 / Cowork 创造」两个预设，并让项目总管的 `cowork-tools` 行自动启用 |
 | `xiaotie` | 「小贴」桌面悬浮状态贴的 Host 插件（本地桥 + 状态 + 审批桥接）；Windows 桌面使用，可用 `DSH_XIAOTIE_NO_SPAWN=1` 关闭自动拉起 |
 
 ### 界面 / 效率
@@ -65,6 +68,7 @@
 
 ## 说明
 
-- 未收录：`@local/cowork`（依赖本机的 Kimi 控制通道与私有路径，不适合直接公开）。
+- `cowork` 的 `cowork.mode.json` 与示例配置已去掉本机路径：Kimi 控制端点按环境变量/默认位置解析；**不要提交或分享 `state-root.lock`**（含本机访问令牌）。
+- `plugins/cowork` 里的 PTC 插件名已按 0.3.0-rc.3 更新为 `@deepseek-ai/dsh-tool-registry-ptc`（旧名 `dsh-tool-executor-ptc` 在该版本不存在）。
 - 这些插件最初是围绕 DSH 0.3.0-rc.3 写的本机增强，包含对 DSH 内部行为的补丁/钩子；升级 DSH 后可能失效，装前请先确认版本兼容。
 - 每个插件保留其原有 README / 测试（如有）。个别原 README 里的示例路径已改成 `<本目录>`、`<you>` 等占位；代码里依赖本机位置的地方已改成环境变量/配置或常见默认值。

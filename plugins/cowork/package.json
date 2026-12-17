@@ -1,0 +1,47 @@
+{
+  "name": "@local/cowork",
+  "version": "0.3.3",
+  "private": true,
+  "type": "module",
+  "description": "DSH × Kimi 双模型协同工作台：v0.3 新增 kimi-control 本机车道，以独立会话和 turnId 取代桌面 OCR；v0.3.2 任务级路由（长中文上下文 / 本地材料 / 字数硬约束默认不拉 Kimi）；v0.3.3 任务重要度 + 权重占优（简单任务省 Kimi，重要任务强制双管齐下）；保留溯源与自愈修复",
+  "exports": {
+    ".": "./index.js",
+    "./lib/*.mjs": "./lib/*.mjs",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "bin": {
+    "cowork": "./cli.mjs"
+  },
+  "scripts": {
+    "demo": "node cli.mjs --demo",
+    "ui": "node server.mjs",
+    "test": "node --test test/*.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "install.mjs",
+    "scripts",
+    "lib",
+    "cli.mjs",
+    "server.mjs",
+    "ui",
+    "locale",
+    "icon.svg",
+    "cowork.mode.json",
+    "config.example.json",
+    "config.host-llm.example.json",
+    "config.desktop.example.json",
+    "README.md",
+    "CONTRACT.md"
+  ]
+}

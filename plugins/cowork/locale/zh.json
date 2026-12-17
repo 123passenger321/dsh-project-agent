@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Cowork 双模型协同",
+    "description": "把任务拆成加权子任务，DSH 与 Kimi 同时开工，再按权重仲裁融合出最大化结果。"
+  }
+}

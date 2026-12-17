@@ -19,7 +19,7 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 - `cordis.patch.yml`：`insert` 一条 `preset-project`（`@deepseek-ai/dsh-agent-preset`）声明，插件列表与内置 PTC 预设一致；
 - `persona.md`：项目总管工作协议（与 patch 内 `persona.prefix` 一致）；
 - `skills/project-lead/SKILL.md`：开工、团队、核验、交付与交接四张清单；
-- `skills/automation-workbench/SKILL.md`：自写自动化工作台（仓库 `plugins/` 插件套件）的使用与巡检/自愈流程；
+- `skills/automation-workbench/SKILL.md`：自写自动化工作台（仓库 `plugins/` 插件套件：笔记本、插话、疑点雷达、各类守卫、cowork 模板等）的使用与巡检/自愈流程；
 - `locale/*.json`、`docs/DETAIL.md`、`icon.svg`：插件管理器的标题、描述、详情与图标。
 
 ## 可选配套

@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "sides": {
+    "dsh": {
+      "label": "DSH",
+      "role": "工程实现、代码审查、结构化分析、工具调用",
+      "lane": {
+        "type": "openai",
+        "baseUrl": "https://api.deepseek.com/v1",
+        "model": "deepseek-chat",
+        "apiKeyEnv": "DEEPSEEK_API_KEY",
+        "temperature": 0.3,
+        "maxTokens": 4000,
+        "timeoutMs": 180000
+      }
+    },
+    "kimi": {
+      "label": "Kimi",
+      "role": "长上下文通读、中文写作、资料归纳、翻译润色",
+      "lane": {
+        "type": "openai",
+        "baseUrl": "https://api.moonshot.cn/v1",
+        "model": "kimi-k2-0905-preview",
+        "apiKeyEnv": "MOONSHOT_API_KEY",
+        "temperature": 0.3,
+        "maxTokens": 8000,
+        "timeoutMs": 240000
+      }
+    }
+  },
+  "weights": {
+    "default": {
+      "dsh": 0.5,
+      "kimi": 0.5
+    },
+    "capability": {
+      "dsh": {
+        "analysis": 0.72,
+        "coding": 0.82,
+        "review": 0.78,
+        "writing": 0.6,
+        "long_context": 0.45,
+        "translation": 0.55,
+        "ideation": 0.7,
+        "factcheck": 0.65,
+        "other": 0.65
+      },
+      "kimi": {
+        "analysis": 0.62,
+        "coding": 0.5,
+        "review": 0.55,
+        "writing": 0.85,
+        "long_context": 0.92,
+        "translation": 0.8,
+        "ideation": 0.66,
+        "factcheck": 0.78,
+        "other": 0.68
+      }
+    },
+    "zhBoost": {
+      "dsh": 0,
+      "kimi": 0.12
+    },
+    "minWeight": 0.05,
+    "maxWeight": 5
+  },
+  "fusion": {
+    "capabilityInfluence": 0.35,
+    "graftThreshold": 0.55,
+    "blendScoreGap": 0.08,
+    "synthesize": true,
+    "synthMaxChars": 60000,
+    "maxGrafts": null,
+    "allowSingleSide": false
+  },
+  "context": {
+    "enabled": true,
+    "mode": "auto",
+    "forSides": ["kimi"],
+    "thresholdChars": 6000,
+    "budgetChars": { "dsh": 0, "kimi": 4000 },
+    "prepLane": null
+  },
+  "planner": {
+    "mode": "auto",
+    "lane": "dsh",
+    "maxSubtasks": 8,
+    "kimiMaxCallsPerRun": 6
+  },
+  "judge": {
+    "mode": "auto",
+    "lane": "dsh",
+    "sampleChars": 12000
+  },
+  "limits": {
+    "concurrency": 3,
+    "timeoutMs": 240000,
+    "retries": 1,
+    "maxSubtasks": 8,
+    "kimiMaxCallsPerRun": 6
+  },
+  "output": {
+    "dir": ".cowork",
+    "language": "zh-CN",
+    "keepRaw": true,
+    "perTaskFolder": true
+  }
+}

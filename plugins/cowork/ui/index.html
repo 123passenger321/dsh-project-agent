@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Cowork：把任务拆成加权子任务，DSH 与 Kimi 同时开工，再按权重仲裁融合出最大化结果。" />
+  <title>Cowork · DSH × Kimi 双模型协同工作台</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+<a class="skip-link" href="#task">跳到任务输入框</a>
+
+<header class="topbar">
+  <div class="brand">
+    <img class="brand-icon" src="/icon.svg" alt="" width="30" height="30" />
+    <div class="brand-text">
+      <h1>Cowork</h1>
+      <p>DSH × Kimi 双模型协同工作台</p>
+    </div>
+  </div>
+
+  <div class="statusbar" id="statusbar">
+    <div class="lamp" id="lamp-dsh" data-state="unknown">
+      <span class="lamp-dot" aria-hidden="true"></span>
+      <span class="lamp-name">DSH</span>
+      <span class="lamp-detail" id="lamp-dsh-detail">检查中…</span>
+    </div>
+    <div class="lamp" id="lamp-kimi" data-state="unknown">
+      <span class="lamp-dot" aria-hidden="true"></span>
+      <span class="lamp-name">Kimi</span>
+      <span class="lamp-detail" id="lamp-kimi-detail">检查中…</span>
+    </div>
+    <label class="mode-pick" for="mode-select">
+      <span>模式</span>
+      <select id="mode-select">
+        <option value="auto">自动（真实车道）</option>
+        <option value="demo">演示（离线双车道）</option>
+        <option value="mock">Mock（离线双车道）</option>
+      </select>
+    </label>
+    <button class="ghost small" id="refresh-btn" type="button">重新体检</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel hero" aria-labelledby="hero-title">
+    <div class="hero-head">
+      <h2 id="hero-title">要完成什么任务？</h2>
+      <p>拆成加权子任务 → 两侧同时开工 → 按权重仲裁 → 融合成一份最大化结果。</p>
+    </div>
+    <label class="sr-only" for="task">任务文本</label>
+    <textarea id="task" rows="4" spellcheck="false" placeholder="例如：把这篇文章整理成一份给管理层看的 10 页内参，附关键数据与风险提示。"></textarea>
+    <div class="hero-actions">
+      <button class="primary" id="run-btn" type="button">
+        <span class="btn-label">双方同时开工</span>
+      </button>
+      <span class="hint" id="run-hint">至少一侧可用即可开跑；两侧都不可用时切到「演示」模式。</span>
+    </div>
+    <div class="chips" id="chips" aria-label="示例任务"></div>
+  </section>
+
+  <section class="panel plan-panel" id="plan-panel" aria-labelledby="plan-title">
+    <header class="panel-head">
+      <h2 id="plan-title">计划</h2>
+      <span class="panel-meta" id="plan-meta">等待任务…</span>
+    </header>
+    <div class="cards" id="plan-list">
+      <p class="empty">输入任务后点「双方同时开工」，这里会出现带权重的子任务卡片。</p>
+    </div>
+  </section>
+
+  <section class="panel live-panel" id="live-panel" aria-labelledby="live-title">
+    <header class="panel-head">
+      <h2 id="live-title">实时车道</h2>
+      <span class="panel-meta" id="live-meta">—</span>
+    </header>
+    <div class="cards" id="live-list">
+      <p class="empty">两侧模型的进度会在这里实时更新。</p>
+    </div>
+    <details class="log-box" id="log-box">
+      <summary>事件日志</summary>
+      <ol class="log-list" id="log-list"></ol>
+    </details>
+  </section>
+
+  <section class="panel fusion-panel" id="fusion-panel" aria-labelledby="fusion-title">
+    <header class="panel-head">
+      <h2 id="fusion-title">融合结果</h2>
+      <div class="panel-actions">
+        <button class="ghost small" id="copy-btn" type="button" disabled>复制</button>
+        <button class="ghost small" id="download-btn" type="button" disabled>下载 .md</button>
+      </div>
+    </header>
+    <div class="final markdown" id="final">
+      <p class="empty">最终稿会出现在这里。</p>
+    </div>
+    <details class="report" id="report-box">
+      <summary>运行报告</summary>
+      <div class="report-body" id="report-body">
+        <p class="empty">运行结束后显示调用次数、token、耗时与胜出分布。</p>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel history-panel" id="history-panel" aria-labelledby="history-title">
+    <header class="panel-head">
+      <h2 id="history-title">最近运行</h2>
+      <span class="panel-meta" id="history-meta"></span>
+    </header>
+    <ul class="history" id="history-list">
+      <li class="empty">还没有历史运行。</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>产物目录：<code id="output-dir">.cowork</code></span>
+  <span class="sep" aria-hidden="true">·</span>
+  <span>零第三方依赖 · 本地运行 · 数据不出本机</span>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

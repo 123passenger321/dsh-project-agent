@@ -1,0 +1,26 @@
+{
+  "$comment": "Kimi 桌面版车道（原生 promptbridge）：插件内直接 python -m pb.cli 驱动 Kimi 客户端，不经过 DSH 工具层。用法：拷成 cowork.config.json；确认 Kimi 已启动、promptbridge 的 kimi-code 目标窗口就绪；bridgeDir 默认取 PROMPTBRIDGE_BRIDGE_DIR 或 ~/promptbridge。",
+  "sides": {
+    "kimi": {
+      "label": "Kimi 桌面版",
+      "role": "长上下文通读、中文写作、资料归纳、翻译润色",
+      "lane": {
+        "type": "promptbridge",
+        "targetId": "kimi-code",
+        "model": "Kimi 桌面版（K3.1 Pro）",
+        "timeoutMs": 240000,
+        "maxTextChars": 1800
+      }
+    }
+  },
+  "limits": {
+    "kimiMaxCallsPerRun": 4,
+    "concurrency": 2
+  },
+  "output": {
+    "perTaskFolder": true
+  },
+  "fusion": {
+    "allowSingleSide": false
+  }
+}

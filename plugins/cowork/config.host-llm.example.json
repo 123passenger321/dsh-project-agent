@@ -1,0 +1,33 @@
+{
+  "$comment": "零 Key 示例：DSH 侧用宿主账号模型，Kimi 侧连接正在运行的 Kimi Work 本机控制通道。不会打开或聚焦窗口，不需要 OCR，也不需要 MOONSHOT_API_KEY。拷成 cowork.config.json 使用；Kimi 控制端点按 KIMI_CONTROL_ENDPOINT_FILE / DAIMON_CONFIG_PATH / KIMI_SHARE_DIR 或默认 ~/.kimi/daimon/agents/main/state-root.lock 解析（不要提交 state-root.lock）。",
+  "sides": {
+    "dsh": {
+      "label": "DSH",
+      "role": "工程实现、代码审查、结构化分析、工具调用",
+      "lane": {
+        "type": "host-llm",
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "timeoutMs": 240000
+      }
+    },
+    "kimi": {
+      "label": "Kimi",
+      "role": "长上下文通读、中文写作、资料归纳、翻译润色",
+      "lane": {
+        "type": "kimi-control",
+        "model": "Kimi Work（当前模型）",
+        
+        "timeoutMs": 240000,
+        "permissionMode": "manual"
+      }
+    }
+  },
+  "limits": {
+    "kimiMaxCallsPerRun": 2,
+    "concurrency": 2
+  },
+  "output": {
+    "perTaskFolder": true
+  }
+}
