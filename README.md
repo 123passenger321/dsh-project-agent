@@ -51,6 +51,8 @@ winget install GitHub.cli
 gh auth login
 ```
 
+> 登录后 `gh auth status` 若提示缺少 `read:org`（变更请求列表查询需要），执行 `gh auth refresh -h github.com -s read:org` 补授权；只读的计数查询不需要该权限。
+
 ## 环境要求
 
 - DSH Desktop 或 Web **0.3.0-rc.4**（内置包版本对齐；rc.3 亦可用，其它版本可能要同步改补丁或依赖版本）
