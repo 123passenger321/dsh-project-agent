@@ -1,6 +1,6 @@
 # plugins/ · 自写自动化工作台插件
 
-这套插件是项目总管配套的「自动化工作台」，都在仓库里以 DSH bundle 形式提供，按需安装即可（不用全装）。与 DSH **0.3.0-rc.3** 对齐；不同版本的行为以 DSH 自身为准。
+这套插件是项目总管配套的「自动化工作台」，都在仓库里以 DSH bundle 形式提供，按需安装即可（不用全装）。与 DSH **0.3.0-rc.4** 对齐（已在 rc.4 上核对：所有已装插件 active）；不同版本的行为以 DSH 自身为准。
 
 **首选搭配**：`notebook`（笔记本）、`aside`（插话）、`insight-radar`（疑点雷达）、`capability-guard`、`resume-guard`、`stuck-guard`、`token-lean`、`context-packer`、`github-downloader`。
 
@@ -69,6 +69,6 @@
 ## 说明
 
 - `cowork` 的 `cowork.mode.json` 与示例配置已去掉本机路径：Kimi 控制端点按环境变量/默认位置解析；**不要提交或分享 `state-root.lock`**（含本机访问令牌）。
-- `plugins/cowork` 里的 PTC 插件名已按 0.3.0-rc.3 更新为 `@deepseek-ai/dsh-tool-registry-ptc`（旧名 `dsh-tool-executor-ptc` 在该版本不存在）。
-- 这些插件最初是围绕 DSH 0.3.0-rc.3 写的本机增强，包含对 DSH 内部行为的补丁/钩子；升级 DSH 后可能失效，装前请先确认版本兼容。
+- `plugins/cowork` 里的 PTC 插件名已按 0.3.0-rc.4 更新为 `@deepseek-ai/dsh-tool-registry-ptc`（旧名 `dsh-tool-executor-ptc` 在该版本不存在）。
+- 这些插件最初是围绕 DSH 0.3.0-rc.3/rc.4 写的本机增强，包含对 DSH 内部行为的补丁/钩子；升级 DSH 后可能失效，装前请先确认版本兼容。
 - 每个插件保留其原有 README / 测试（如有）。个别原 README 里的示例路径已改成 `<本目录>`、`<you>` 等占位；代码里依赖本机位置的地方已改成环境变量/配置或常见默认值。

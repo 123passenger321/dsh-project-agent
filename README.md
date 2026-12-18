@@ -38,7 +38,7 @@
 
 ## 代码评审 Windows 修复（`forge-github-win-fix/`）做了什么
 
-DSH 0.3.0-rc.3 的「代码评审」页通过 `gh api graphql` 读取 GitHub；内置实现把多行 GraphQL 查询直接作为参数传给 `execa`，Windows 上（当 `gh` 解析为 `.cmd` shim 或找不到 `gh` 时）被 execa 拒绝：
+DSH 0.3.0-rc.4 的「代码评审」页通过 `gh api graphql` 读取 GitHub；内置实现把多行 GraphQL 查询直接作为参数传给 `execa`，Windows 上（当 `gh` 解析为 `.cmd` shim 或找不到 `gh` 时）被 execa 拒绝：
 
 > The command and its arguments cannot contain a line break on Windows without a shell.
 
@@ -53,7 +53,7 @@ gh auth login
 
 ## 环境要求
 
-- DSH Desktop 或 Web **0.3.0-rc.3**（内置包版本对齐；其它版本可能要同步改补丁或依赖版本）
+- DSH Desktop 或 Web **0.3.0-rc.4**（内置包版本对齐；rc.3 亦可用，其它版本可能要同步改补丁或依赖版本）
 - Windows 10/11（`forge-github-win-fix/` 只针对 Windows；`preset/` 跨平台）
 - Node.js ≥ 20 与 pnpm / npm（安装修复包依赖与跑测试用）
 
@@ -111,7 +111,7 @@ cd forge-github-win-fix; pnpm install --prod; node --test
 
 ## 已知限制
 
-- `forge-github-win-fix/index.js` 是 0.3.0-rc.3 内置 `lib/index.js` 的拷贝 + 补丁；DSH 升级后需要重新对照，或推动上游合入 `upstream-fix.patch`。
+- `forge-github-win-fix/index.js` 是 0.3.0-rc.4 内置 `lib/index.js` 的拷贝 + 补丁（与 rc.3 的 `lib/index.js` 内容相同，rc.4 仍未修复）；DSH 升级后需要重新对照，或推动上游合入 `upstream-fix.patch`。
 - 「代码评审」页仍受 `gh` 自身影响（未安装、未登录、网络/代理）。本修复只解决 Windows 参数换行问题。
 - 团队 / 跨 AI 协同能力依赖对应宿主插件是否存在；没有时相应工具不可用。
 - `plugins/cowork` 的 Kimi 真实车道需要 Kimi Work 运行时提供本机控制端点（或给 Kimi 配 API Key）；离线 `--demo` 只复现流水线机制，不代表真实模型效果。

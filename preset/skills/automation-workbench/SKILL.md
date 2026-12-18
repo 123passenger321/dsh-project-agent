@@ -35,5 +35,5 @@ description: 自写自动化工作台（DSH 本机插件套件）的使用与巡
 - 界面：glossary、command-labels-zh、command-skill-toggles、preview-browser、peak-valley、tab-tearoff、draft-keep、slash-advance、slash-stack、bsb-right-only
 
 ## 注意
-- 这些插件与仓库同为 DSH 0.3.0-rc.3 对齐；升级 DSH 后先跑一遍巡检确认没有掉线。
+- 这些插件与仓库同为 DSH 0.3.0-rc.4 对齐；升级 DSH 后先跑一遍巡检确认没有掉线。
 - 私有路径一律走配置或环境变量，不在脚本里硬编码本机路径。

@@ -4,7 +4,7 @@
 
 ## 问题
 
-DSH 内置 `@deepseek-ai/dsh-experimental-forge-github@0.3.0-rc.3` 在 Windows 上把多行 GraphQL 文档作为 `gh api graphql -f query=...` 参数传给 `execa`。Node.js 在 Windows 不使用 shell 时会拒绝含换行的参数：
+DSH 内置 `@deepseek-ai/dsh-experimental-forge-github@0.3.0-rc.4` 在 Windows 上把多行 GraphQL 文档作为 `gh api graphql -f query=...` 参数传给 `execa`。Node.js 在 Windows 不使用 shell 时会拒绝含换行的参数：
 
 `The command and its arguments cannot contain a line break on Windows without a shell`
 
@@ -52,7 +52,7 @@ pnpm install --prod    # 或 npm install --omit=dev
 ```powershell
 node --check index.js
 node --test
-git apply --check upstream-fix.patch   # 在上游仓库根目录、src/gh.ts 为 0.3.0-rc.3 时
+git apply --check upstream-fix.patch   # 在上游仓库根目录、src/gh.ts 为 0.3.0-rc.4（或 rc.3）时
 ```
 
 已验证：`node --check index.js` 退出码 0；`node --test` 单元测试 10/10 + Windows 集成测试通过（Node v24.22.3）。
@@ -61,4 +61,4 @@ git apply --check upstream-fix.patch   # 在上游仓库根目录、src/gh.ts �
 
 - 单元测试只验证纯函数与接线；集成测试用假 `gh`（`.cmd`）验证参数与 provider 调用，不访问真实 GitHub；真实页面读取取决于 `gh` 登录与网络。
 - 只针对 Windows 的 `query=` 参数换行问题；含换行的其他参数仍可能被 Node 拒绝（有意不改，避免破坏正文）。
-- `upstream-fix.patch` 的行号基于 0.3.0-rc.3；上游尚未合入。
+- `index.js` 基线为 0.3.0-rc.4 内置 `lib/index.js`（与 rc.3 内容一致）；`upstream-fix.patch` 基于 0.3.0-rc.4 的 `src/gh.ts`（rc.3 同）；上游尚未合入。
