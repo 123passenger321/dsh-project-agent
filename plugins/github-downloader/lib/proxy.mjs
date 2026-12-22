@@ -1,13 +1,9 @@
 /**
- * Clash 代理底座：探测安装位置与端口、按需启动、找 Node 24、跑代理子进程。
+ * 旧的 Clash 探测/代理工具函数（只读探测与辅助函数保留，供兼容与测试使用）。
  *
- * 关键事实（2026-11-30 实测）：
- *   - Clash Verge 安装位置因机器而异（可用设置 network.exe 或环境变量 CLASH_VERGE_EXE 指定；
- *     也自动查找 LOCALAPPDATA / Program Files / Downloads 下的常见位置），配置在
- *     %APPDATA%\io.github.clash-verge-rev.clash-verge-rev\config.yaml，mixed-port 7897；
- *   - GitHub 直连时 raw.githubusercontent.com 会超时，api.github.com / github.com 可直连；
- *   - DSH 宿主可能是 Node 22（fetch 不认代理），而本机 DSH 运行时自带 Node 24，
- *     设 NODE_USE_ENV_PROXY=1 + HTTPS_PROXY 后 fetch 走代理，已在真实环境验证。
+ * 2026-12-19：**已删除 startClash / ensureClash**。Clash Verge 的 TUN + 系统代理会接管整机流量，
+ * 订阅节点失效时连 DSH 的模型请求都会被打断；插件不再启动、不再依赖 Clash Verge。
+ * 网络路由见 network.mjs（固定直连）。
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, promises as fsp } from 'node:fs'
@@ -29,10 +25,6 @@ export const GITHUB_HOSTS = new Set([
   'gist.github.com',
   'github-releases.githubusercontent.com',
 ])
-
-export function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)))
-}
 
 export function isGithubHost(hostname) {
   return GITHUB_HOSTS.has(String(hostname || '').toLowerCase())
@@ -64,9 +56,8 @@ export function clashConfigDir(homeDir = '') {
 export function clashExeCandidates(homeDir = '') {
   const home = homeDir || os.homedir()
   const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local')
-  const envExe = process.env.CLASH_VERGE_EXE || process.env.CLASH_EXE || ''
   return [
-    ...(envExe ? [envExe] : []),
+    'D:/AI/VPN/Clash Verge/clash-verge.exe',
     path.join(localAppData, 'Programs', 'Clash Verge', 'clash-verge.exe'),
     path.join(localAppData, 'Clash Verge', 'clash-verge.exe'),
     path.join(process.env.ProgramFiles || 'C:/Program Files', 'Clash Verge', 'clash-verge.exe'),
@@ -122,42 +113,6 @@ export async function detectClash({ exe = '', port = 0, homeDir = '' } = {}) {
     running,
     configDir: clashConfigDir(homeDir),
   }
-}
-
-const starting = new Map()
-
-async function startClash(state, { timeoutMs = 30000, logger = null } = {}) {
-  const startedAt = Date.now()
-  const env = { ...process.env }
-  // Electron/Tauri 都会被这个变量改变行为（Kimi 曾经因此起不来）；拔掉。
-  delete env.ELECTRON_RUN_AS_NODE
-  try {
-    const child = spawn(state.exe, [], { detached: true, stdio: 'ignore', windowsHide: false, env })
-    child.unref()
-  } catch (error) {
-    return { ...state, ok: false, started: false, error: 'spawn-failed', detail: String(error?.message || error) }
-  }
-  const limit = Math.max(3000, Number(timeoutMs) || 30000)
-  while (Date.now() - startedAt < limit) {
-    if (await probePort(state.port)) {
-      const startedMs = Date.now() - startedAt
-      if (logger?.info) logger.info('[github-downloader] Clash 已启动（' + state.port + '，' + startedMs + 'ms）')
-      return { ...state, running: true, ok: true, started: true, startedMs }
-    }
-    await sleep(400)
-  }
-  return { ...state, ok: false, started: false, error: 'start-timeout', detail: '等待 ' + limit + 'ms 后端口仍未监听' }
-}
-
-export async function ensureClash({ exe = '', port = 0, homeDir = '', autoStart = true, timeoutMs = 30000, logger = null } = {}) {
-  const state = await detectClash({ exe, port, homeDir })
-  if (state.running) return { ...state, ok: true, started: false }
-  if (!autoStart) return { ...state, ok: false, error: 'not-running' }
-  if (!state.installed) return { ...state, ok: false, error: 'not-installed' }
-  if (starting.has(state.exe)) return starting.get(state.exe)
-  const promise = startClash(state, { timeoutMs, logger }).finally(() => starting.delete(state.exe))
-  starting.set(state.exe, promise)
-  return promise
 }
 
 let nodeCache = null

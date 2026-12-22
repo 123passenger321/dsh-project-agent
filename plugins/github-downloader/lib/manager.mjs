@@ -68,15 +68,13 @@ function normalizeConfig(raw) {
   return config
 }
 
-export function normalizeNetwork(raw) {
-  const source = raw && typeof raw === 'object' ? raw : {}
-  const mode = ['auto', 'direct', 'proxy'].includes(source.mode) ? source.mode : 'auto'
-  return {
-    mode,
-    autoStart: source.autoStart !== false,
-    port: clampInt(source.port, 0, 65535, 0),
-    exe: typeof source.exe === 'string' ? source.exe.trim() : '',
-  }
+/**
+ * 网络设置固定为直连。
+ * 2026-12-19：Clash Verge 兜底已移除 —— 旧配置里的 auto / proxy 一律按直连处理，
+ * 插件不会启动 Clash，也不会把任何请求交给它。
+ */
+export function normalizeNetwork(_raw) {
+  return { mode: 'direct', autoStart: false, port: 0, exe: '' }
 }
 
 function publicJob(job) {
@@ -551,9 +549,8 @@ export function createManager({ homeDir = '', config = {}, logger = null, maxCon
   }
 
   async function networkEnsure() {
-    const route = await network.ensure()
     const status = await network.status()
-    return { ...status, ok: Boolean(route) }
+    return { ...status, ok: false, error: 'clash-removed' }
   }
 
   async function search(spec = {}) {
@@ -597,12 +594,13 @@ export function createManager({ homeDir = '', config = {}, logger = null, maxCon
       jobs: jobs.map(publicJob),
       stats: { total: jobs.length, active, completed },
       network: {
-        mode: networkSettings.mode,
-        autoStart: networkSettings.autoStart,
-        port: networkSettings.port || 7897,
-        installed: Boolean(network.lastState.installed),
-        running: Boolean(network.lastState.running),
-        exe: network.lastState.exe || networkSettings.exe || '',
+        mode: 'direct',
+        autoStart: false,
+        port: 0,
+        installed: false,
+        running: false,
+        exe: '',
+        fallback: 'direct',
       },
       activity: recent,
       config: {

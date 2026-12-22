@@ -52,61 +52,89 @@ test('readClashPort reads mixed-port from Clash Verge config', async () => {
   }
 })
 
-test('router prefers the proxy for unreachable GitHub hosts and caches the probe', async () => {
-  let probes = 0
-  const router = createNetworkRouter({
-    settings: { mode: 'auto' },
-    ttlMs: 60_000,
-    probeImpl: async () => {
-      probes += 1
-      return { ok: false, ms: 5, status: 0, error: 'timeout' }
-    },
-    ensureImpl: async () => ({ installed: true, running: true, started: false, port: 7897, exe: 'x' }),
-  })
-  assert.equal(router.enabled, true)
-  assert.equal(await router.preferFor('https://raw.githubusercontent.com/a/b/c.txt'), true)
-  assert.equal(await router.preferFor('https://raw.githubusercontent.com/a/b/other.txt'), true)
-  assert.equal(probes, 1, '同一主机的探测结果应被缓存')
-  assert.equal(await router.preferFor('https://example.com/file.zip'), false, '非 GitHub 域名不探测')
-  const direct = createNetworkRouter({ settings: { mode: 'direct' }, probeImpl: async () => ({ ok: false }) })
-  assert.equal(direct.enabled, false)
-  assert.equal(await direct.preferFor('https://raw.githubusercontent.com/x'), false)
-})
-
-test('router mode=proxy always routes GitHub hosts through Clash without probing', async () => {
-  let probes = 0
-  const router = createNetworkRouter({
-    settings: { mode: 'proxy' },
-    probeImpl: async () => {
-      probes += 1
-      return { ok: true }
-    },
-    ensureImpl: async () => ({ installed: true, running: true, started: false, port: 7897, exe: 'x' }),
-  })
-  assert.equal(router.mode, 'proxy')
-  assert.equal(await router.preferFor('https://raw.githubusercontent.com/a/b'), true)
-  assert.equal(await router.preferFor('https://codeload.github.com/a/b/zip/main'), true)
-  assert.equal(probes, 0)
-  assert.equal(await router.preferFor('https://example.com/x'), false)
-})
-
-test('router falls back to Clash for JSON and reports proxy usage', async () => {
+test('router is direct-only: never starts Clash even when legacy settings say auto/proxy', async () => {
+  let ensured = 0
+  let probed = 0
   const events = []
-  const router = createNetworkRouter({
-    settings: { mode: 'auto' },
-    probeImpl: async () => ({ ok: false }),
-    ensureImpl: async () => ({ installed: true, running: true, started: false, port: 7897, exe: 'x' }),
-    nodeFinder: async () => ({ bin: 'node24', version: 'v24.21.0' }),
-    helper: async ({ out }) => {
-      await fsp.writeFile(out, '{"hello":"clash"}', 'utf8')
-      return { ok: true, status: 200, headers: { 'content-type': 'application/json' }, body: '{"hello":"clash"}' }
-    },
-    onEvent: (event) => events.push(event),
-  })
-  const payload = await router.proxyFetchText('https://api.github.com/repos/o/r', { headers: { accept: 'application/json' } })
-  assert.equal(payload.ok, true)
-  assert.equal(payload.body, '{"hello":"clash"}')
-  assert.equal(events.some((event) => event.action === 'download-via-clash'), false)
+  for (const settings of [{ mode: 'auto' }, { mode: 'proxy', autoStart: true }, { mode: 'direct' }, undefined]) {
+    const router = createNetworkRouter({
+      settings,
+      ttlMs: 60_000,
+      probeImpl: async () => {
+        probed += 1
+        return { ok: false, ms: 5, status: 0, error: 'timeout' }
+      },
+      ensureImpl: async () => {
+        ensured += 1
+        return { installed: true, running: true, started: true, port: 7897, exe: 'x' }
+      },
+      nodeFinder: async () => ({ bin: 'node24', version: 'v24.21.0' }),
+      helper: async () => {
+        ensured += 1
+        return { ok: true, status: 200, headers: {}, body: '{}' }
+      },
+      onEvent: (event) => events.push(event),
+    })
+    assert.equal(router.mode, 'direct')
+    assert.equal(router.autoStart, false)
+    assert.equal(router.enabled, false)
+    assert.equal(await router.preferFor('https://raw.githubusercontent.com/a/b/c.txt'), false)
+    assert.equal(await router.preferFor('https://example.com/file.zip'), false)
+    assert.equal(await router.ensure(), null)
+    assert.deepEqual(await router.gitEnv(), {})
+    assert.deepEqual(router.lastState, { installed: false, exe: '', port: 0, running: false })
+    const status = await router.status()
+    assert.equal(status.mode, 'direct')
+    assert.equal(status.autoStart, false)
+    assert.equal(status.running, false)
+    assert.equal(status.installed, false)
+    assert.equal(status.proxyUrl, '')
+    await assert.rejects(router.proxyFetchText('https://api.github.com/repos/o/r'), (error) => error.code === 'github/proxy-removed')
+    await assert.rejects(router.proxyDownload('https://raw.githubusercontent.com/a/b/c.txt', 'x'), (error) => error.code === 'github/proxy-removed')
+  }
+  assert.equal(ensured, 0, '不得调用 ensureImpl / helper（即不得启动 Clash）')
+  assert.equal(probed, 0, '直连路由不再探测 Clash')
+  assert.equal(events.length, 0)
+})
+
+test('Clash auto-start helpers are removed from the proxy module', async () => {
+  const proxy = await import('../lib/proxy.mjs')
+  assert.equal(proxy.ensureClash, undefined)
+  assert.equal(proxy.startClash, undefined)
+})
+
+test('http client with the direct-only router surfaces the network error without touching Clash', async () => {
+  const dir = await makeTempDir()
+  try {
+    let proxyDownloadCalls = 0
+    let proxyFetchCalls = 0
+    const router = createNetworkRouter({ settings: { mode: 'auto' } })
+    const proxy = {
+      ...router,
+      proxyDownload: async () => {
+        proxyDownloadCalls += 1
+        return { ok: true, status: 200, headers: {}, bytes: 0 }
+      },
+      proxyFetchText: async () => {
+        proxyFetchCalls += 1
+        return { ok: true, status: 200, headers: {}, body: '{}' }
+      },
+    }
+    const client = createHttpClient({
+      fetchImpl: async () => {
+        throw new TypeError('fetch failed')
+      },
+      retries: 0,
+      timeoutMs: 5000,
+      proxy,
+    })
+    await assert.rejects(client.downloadFile('https://raw.githubusercontent.com/o/r/main/a.bin', path.join(dir, 'a.bin')), (error) => error.code === 'github/network')
+    await assert.rejects(client.getJson('https://api.github.com/repos/o/r'), (error) => error.code === 'github/network')
+    assert.equal(proxyDownloadCalls, 0)
+    assert.equal(proxyFetchCalls, 0)
+  } finally {
+    await removeDir(dir)
+  }
 })
 
 test('http client falls back to proxy download after a network failure', async () => {

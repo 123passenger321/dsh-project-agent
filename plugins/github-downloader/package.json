@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-github-downloader",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "type": "module",
-  "description": "DSH 插件：GitHub 下载（六种方式）+ 直连失败自动走 Clash 代理 + 工作痕迹 + 任务评估/GitHub 技能检索 + 缺失能力直接下载/安装（github_ensure / github_install）。",
+  "description": "DSH 插件：GitHub 下载（六种方式）+ 纯直连（2026-12-19 移除 Clash Verge 兜底，raw 失败自动改用 GitHub 官方 API）+ 工作痕迹 + 任务评估/GitHub 技能检索 + 缺失能力直接下载/安装（github_ensure / github_install）。",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

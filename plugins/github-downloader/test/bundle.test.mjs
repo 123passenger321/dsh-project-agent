@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 test('bundle manifest, patch, locales and required files are consistent', async () => {
   const pkg = JSON.parse(await fsp.readFile(path.join(root, 'package.json'), 'utf8'))
   assert.equal(pkg.name, '@local/dsh-github-downloader')
-  assert.equal(pkg.version, '1.3.0')
+  assert.equal(pkg.version, '1.3.1')
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.dsh.bundle.patch, './cordis.patch.yml')
   assert.equal(pkg.dsh.client.platform, 'web')

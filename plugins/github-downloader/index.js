@@ -22,7 +22,7 @@ export const name = 'dsh-github-downloader'
 export const inject = ['tools']
 
 const API_PATH = '/api/github-downloader'
-const VERSION = '1.3.0'
+const VERSION = '1.3.1'
 const MAX_BODY_BYTES = 1024 * 1024
 
 function formatBytes(bytes) {
@@ -45,10 +45,8 @@ function localTime(iso) {
   return pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
 }
 
-function networkModeLabel(mode) {
-  if (mode === 'direct') return '直连（不起代理）'
-  if (mode === 'proxy') return '全部走 Clash'
-  return '自动（直连失败时走 Clash）'
+function networkModeLabel(_mode) {
+  return '直连（Clash 兜底已移除）'
 }
 
 function statusLabel(status) {  return {
@@ -83,7 +81,7 @@ function summarizeJob(job) {
     bits.push(progress.percent + '%')
     lines.push('进度：' + bits.join(' · '))
   }
-  if (job.net === 'clash') lines.push('网络：Clash 代理（直连不可达时自动切换）')
+        if (job.net === 'clash') lines.push('网络：Clash 代理（历史记录；该兜底已移除）')
   if (job.error) lines.push('错误：' + job.error.message + (job.error.code ? '（' + job.error.code + '）' : ''))
   return lines.join('\n')
 }
@@ -486,24 +484,21 @@ function buildTools(manager, settings = {}, services = {}) {
     defineTool({
       name: 'github_net',
       description:
-        'Inspect, start or configure the local Clash proxy used when GitHub is unreachable. action=status shows install/port/running state; action=ensure starts Clash if needed; action=probe tests direct reachability of raw/api/github hosts; action=set changes the network mode (auto / direct / proxy) and autoStart.',
+        'Inspect GitHub direct-connect status. The Clash proxy fallback was removed (2026-12-19): this plugin never starts or uses Clash Verge. action=status shows the effective mode (always direct); action=probe tests direct reachability of raw/api/github hosts; action=set is kept for compatibility and always keeps direct-only; action=ensure is deprecated and never starts Clash.',
       parameters: {
         action: { type: 'string', enum: ['status', 'ensure', 'probe', 'set'], description: 'status (default) | ensure | probe | set' },
-        mode: { type: 'string', enum: ['auto', 'direct', 'proxy'], description: 'For action=set: auto (fallback to Clash), direct (never proxy), proxy (always proxy GitHub).' },
-        autoStart: { type: 'boolean', description: 'For action=set: start Clash automatically when needed. Default true.' },
+        mode: { type: 'string', enum: ['auto', 'direct', 'proxy'], description: 'Legacy. Ignored — the network is always direct now (Clash fallback removed).' },
+        autoStart: { type: 'boolean', description: 'Legacy. Ignored — Clash is never started.' },
       },
       timeoutMs: 90 * 1000,
       async execute(args) {
         const action = ['status', 'ensure', 'probe', 'set'].includes(args.action) ? args.action : 'status'
         if (action === 'set') {
-          const patch = {}
-          if (args.mode) patch.mode = args.mode
-          if (typeof args.autoStart === 'boolean') patch.autoStart = args.autoStart
-          if (!Object.keys(patch).length) throw new Error('action=set 需要 mode 或 autoStart。')
-          const config = await manager.setConfig({ network: patch })
+          const config = await manager.setConfig({ network: { mode: 'direct', autoStart: false } })
           const network = await manager.networkStatus()
+          const legacy = args.mode === 'auto' || args.mode === 'proxy' || args.autoStart === true
           return {
-            text: '已保存网络设置：' + networkModeLabel(network.mode) + ' · 自动启动：' + (network.autoStart ? '是' : '否') + '\nClash：' + (network.running ? '运行中 · ' + network.port : '未运行'),
+            text: '网络固定为直连：Clash Verge 兜底已移除，不会启动代理。' + (legacy ? '\n（忽略了旧的 auto / proxy / autoStart 设置）' : ''),
             data: { config: config.network, network },
           }
         }
@@ -513,37 +508,32 @@ function buildTools(manager, settings = {}, services = {}) {
             hosts.map(async (host) => ({ host, ...(await probeUrlDirect('https://' + host + '/', { timeoutMs: 5000 })) })),
           )
           const network = await manager.networkStatus()
-          const lines = ['网络探测（直连）：']
+          const lines = ['网络探测（直连，不使用 Clash）：']
           for (const probe of probes) {
             lines.push('- ' + probe.host + '：' + (probe.ok ? '可达 HTTP ' + probe.status + '（' + probe.ms + 'ms）' : '不可达（' + probe.ms + 'ms）' + (probe.error ? ' · ' + probe.error : '')))
           }
-          lines.push('Clash：' + (network.running ? '运行中 · 127.0.0.1:' + network.port : '未运行') + (network.installed ? ' · 已安装' : ' · 未找到安装路径'))
+          lines.push('模式：直连（Clash 兜底已移除，不再启动 Clash Verge）')
           return { text: lines.join('\n'), data: { network, probes } }
         }
         if (action === 'ensure') {
           const network = await manager.networkEnsure()
-          const lines = [
-            network.ok ? '✅ Clash 已就绪：127.0.0.1:' + network.port : '❌ Clash 未就绪：' + (network.error || '未知原因'),
-            '模式：' + networkModeLabel(network.mode) + ' · 自动启动：' + (network.autoStart ? '是' : '否'),
-          ]
-          if (network.exe) lines.push('程序：' + network.exe)
-          if (!network.installed) lines.push('提示：在设置里填 Clash 可执行文件路径（network.exe 或环境变量 CLASH_VERGE_EXE），或安装 Clash Verge。')
-          return { text: lines.join('\n'), data: network }
+          return {
+            text: 'Clash 兜底已移除：不会启动 Clash Verge，也没有可启动的代理。\nGitHub 走直连；raw.githubusercontent.com 不可达时会自动改用 GitHub 官方 API。',
+            data: network,
+          }
         }
         const network = await manager.networkStatus()
         const lines = [
-          'Clash 状态：' + (network.running ? '运行中' : '未运行') + ' · 端口 ' + network.port,
-          '安装：' + (network.installed ? network.exe : '未找到（可用设置 network.exe 或环境变量 CLASH_VERGE_EXE 指定，或安装 Clash Verge 到常见位置）'),
-          '模式：' + networkModeLabel(network.mode) + ' · 自动启动：' + (network.autoStart ? '是' : '否'),
+          '网络模式：' + networkModeLabel(network.mode) + ' · 自动启动：否',
+          'GitHub 直连：raw 不可达时自动改用 GitHub 官方 API（Contents / Blobs）',
         ]
-        if (network.proxyUrl) lines.push('代理地址：' + network.proxyUrl)
         return { text: lines.join('\n'), data: network }
       },
     }),
     defineTool({
       name: 'github_activity',
       description:
-        'Read the downloader work log (JSONL activity trace): every download start/end, proxy switch (direct vs Clash) and GitHub skill search. Use it to show what the plugin actually did, with bytes, duration and network path.',
+        'Read the downloader work log (JSONL activity trace): every download start/end, legacy network events and GitHub skill search. Use it to show what the plugin actually did, with bytes, duration and network path.',
       parameters: {
         limit: { type: 'integer', description: 'How many entries, 1-200. Default 30.' },
         kind: { type: 'string', enum: ['download', 'net', 'search'], description: 'Filter by entry kind.' },

@@ -164,7 +164,7 @@ const CACHE_TTL_MS = 10 * 60 * 1000
 
 /**
  * @param {object} options
- * @param {(path: string) => Promise<any>} options.getJson 例如 http.getJson（会自动走 Clash 兜底）
+ * @param {(path: string) => Promise<any>} options.getJson 例如 http.getJson（只走直连；不再走 Clash 兜底）
  * @param {string} options.task 任务描述
  * @param {'any'|'plugin'|'skill'|'agent'} [options.kind]
  * @param {number} [options.limit]

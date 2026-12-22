@@ -264,10 +264,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function modeLabel(mode) {
-      if (mode === 'direct') return '直连'
-      if (mode === 'proxy') return '全部走 Clash'
-      return '自动'
+    function modeLabel(_mode) {
+      return '直连（仅直连）'
     }
 
     function activityLine(entry) {
@@ -278,7 +276,7 @@ window.__ModuleLoader__.load({
         : pad(date.getMonth() + 1) + '-' + pad(date.getDate()) + ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds())
       if (entry.kind === 'download' && entry.action === 'proxy-use') return when + ' · 网络 · 代理下载 · ' + (entry.transport || 'clash')
       if (entry.kind === 'download' && entry.phase === 'end') {
-        return when + ' · 下载' + (entry.status === 'completed' ? '完成' : entry.status === 'cancelled' ? '取消' : '失败') + ' · ' + (entry.net === 'clash' ? 'Clash' : '直连') + (entry.bytes ? ' · ' + formatBytes(entry.bytes) : '')
+        return when + ' · 下载' + (entry.status === 'completed' ? '完成' : entry.status === 'cancelled' ? '取消' : '失败') + ' · ' + (entry.net === 'clash' ? 'Clash（历史）' : '直连') + (entry.bytes ? ' · ' + formatBytes(entry.bytes) : '')
       }
       if (entry.kind === 'download') return when + ' · 开始下载 · ' + (entry.mode || '')
       if (entry.kind === 'net') return when + ' · 网络 · ' + (entry.action || '') + (entry.port ? ' · 端口 ' + entry.port : '') + (entry.host ? ' · ' + entry.host : '')
@@ -434,17 +432,6 @@ window.__ModuleLoader__.load({
           return true
         })
 
-      const onEnsureNet = () =>
-        run('net', async () => {
-          const data = await callApi('net-ensure', { action: 'net-ensure' })
-          setMessage({
-            kind: data.ok ? 'ok' : 'error',
-            text: data.ok ? 'Clash 已就绪：127.0.0.1:' + data.port : 'Clash 未就绪：' + (data.error || '未知原因'),
-          })
-          await refresh()
-          return data
-        })
-
       const jobs = state.jobs || []
       const active = jobs.filter((job) => ACTIVE.has(job.status))
       const history = jobs.filter((job) => FINAL.has(job.status)).slice(0, 12)
@@ -463,15 +450,10 @@ window.__ModuleLoader__.load({
             'div',
             { style: { display: 'flex', gap: 6, alignItems: 'center' } },
             h('span', { style: S.chip }, '模式：' + modeLabel(network.mode)),
-            h(
-              'span',
-              { style: S.chip },
-              'Clash：' + (network.running ? '运行中 · ' + network.port : network.installed ? '未运行' : '未安装'),
-            ),
-            h('button', { type: 'button', style: S.button, onClick: onEnsureNet, disabled: busy === 'net' }, busy === 'net' ? '启动中…' : '启动 Clash'),
+            h('span', { style: S.chip }, 'Clash：已停用'),
           ),
         ),
-        h('div', { style: S.muted }, 'GitHub 直连超时时自动切到 Clash；下面是最新动作（完整记录在 ~/.dsh/github-downloader/activity.jsonl）。'),
+        h('div', { style: S.muted }, '只走直连，不会启动 Clash Verge；raw.githubusercontent.com 不可达时自动改用 GitHub 官方 API。下面是最新动作（完整记录在 ~/.dsh/github-downloader/activity.jsonl）。'),
         activity.length
           ? h('div', { style: S.pre }, activity.slice(0, 8).map(activityLine).join('\n'))
           : h('div', { style: S.muted }, '还没有工作痕迹。'),

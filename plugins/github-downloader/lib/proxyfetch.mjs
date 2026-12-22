@@ -1,5 +1,6 @@
 /**
- * 独立子进程：在 Node 24 的 NODE_USE_ENV_PROXY=1 下通过 HTTP 代理（Clash）请求，
+ * 旧的代理辅助子进程（已停用）：2026-12-19 移除 Clash 兜底后插件不再调用它；
+ * 文件保留只为不破坏旧包文件清单与单元测试。原本用于在 Node 24 的 NODE_USE_ENV_PROXY=1 下通过 HTTP 代理请求，
  * 把响应体写入文件，并把状态/头/字节数/SHA-256 以 JSON 打到 stdout。
  *
  * 为什么不直接在主进程里 fetch：DSH 宿主可能是 Node 22（undici 不认代理），
