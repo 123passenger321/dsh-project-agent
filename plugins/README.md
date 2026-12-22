@@ -59,7 +59,6 @@
 | `command-skill-toggles` | 输入框上方「指令」「技能」按钮：逐项开关、批量启停 |
 | `aside` | 右侧「插话」：不进入主线上下文的旁支小对话 |
 | `preview-browser` | 预览浏览器模式：文档预览全屏、缩放、底部多页面栏 |
-| `peak-valley` | DeepSeek 峰谷计价标记（峰/谷时段小标签） |
 | `tab-tearoff` | 右侧栏页签拖出为大浮窗、溢出滚动 |
 | `draft-keep` | 切换会话时保住输入框草稿图片与附件 |
 | `slash-advance` | 斜杠输入交互：`/` 出菜单、执行后重开菜单 |

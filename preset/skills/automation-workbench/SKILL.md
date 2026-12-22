@@ -32,7 +32,7 @@ description: 自写自动化工作台（DSH 本机插件套件）的使用与巡
 - 上下文与省 token：notebook、context-packer、session-query、session-search、clm-lite（实验）、cost-saver、token-lean
 - 发现与效率：github-downloader、plugin-scout、prompt-optimizer、multi-command、ouroboros-skill
 - 跨 AI / 桌面：promptbridge、xiaotie、aside（cowork 需本机另装）
-- 界面：glossary、command-labels-zh、command-skill-toggles、preview-browser、peak-valley、tab-tearoff、draft-keep、slash-advance、slash-stack、bsb-right-only
+- 界面：glossary、command-labels-zh、command-skill-toggles、preview-browser、tab-tearoff、draft-keep、slash-advance、slash-stack、bsb-right-only
 
 ## 注意
 - 这些插件与仓库同为 DSH 0.3.0-rc.4 对齐；升级 DSH 后先跑一遍巡检确认没有掉线。

@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-project-agent",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "项目总管（Project Lead）agent preset：能力匹配、默认组队、PTC 批量执行、真实核验与带证据交付。",
