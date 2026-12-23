@@ -6,7 +6,7 @@
 |---|---|---|
 | [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置 PTC 之上固化一整套项目工作方式，并附带 `project-lead` 技能 | 想让 DSH 当项目总管的人 |
 | [`forge-github-win-fix/`](forge-github-win-fix/README.md) | **代码评审 Windows 修复**：修掉 Windows 上「代码评审」页读取 GitHub 列表失败的问题 | 在 Windows 上用 DSH「代码评审」页的人 |
-| [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（32 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板/可离线复现）、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
+| [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（30 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板/可离线复现）、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
 
 三部分互不依赖，可以只装需要的。
 
