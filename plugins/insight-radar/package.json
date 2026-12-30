@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-insight-radar",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
-  "description": "疑点雷达：任务内自学习 + 联网关注最新内容 + 疑点提醒（DSH 右侧栏入口）",
+  "description": "疑点雷达：任务内自学习 + 联网关注最新内容 + 疑点提醒 + 内容分类与项目大局观（DSH 右侧栏入口）",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

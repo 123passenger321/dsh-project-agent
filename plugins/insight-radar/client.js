@@ -309,10 +309,65 @@ const PROJECT_CLIENT_RE = /(手语|识别|视觉|模型|NLP|自然语言|大模�
       return '项目发现'
     }
 
+    const CONTENT_TYPE_LABELS = { paper: '论文文献', repo: '工具库', dataset: '数据集', news: '公开资讯', internal: '项目内部' }
+    const DIMENSION_LABELS = { model_choice: '模型选择', architecture: '模型结构', training: '训练方法', data: '数据策略', deployment: '端侧部署' }
+    const DIMENSION_GUIDES = [
+      { id: 'model_choice', label: '模型选择', question: '识别主干与关键点模型怎么选：继续 BiLSTM/CTC，还是换 Transformer/Mamba/图网络？关键点用 MediaPipe、RTMPose 还是 RTMW？' },
+      { id: 'architecture', label: '模型结构', question: '网络结构怎么调：多流门控融合、时序主干、注意力/池化、CTC 输出头和深度宽度。' },
+      { id: 'training', label: '训练方法', question: '训练策略怎么定：CTC/blank 惩罚/beam 解码、优化器与调度、数据增强、多数据集联合训练与词表统一。' },
+      { id: 'data', label: '数据策略', question: '数据与评测怎么配：CE-CSL / NationalCSL / 新增 CSL 连续句如何混合、去重、划分，词表如何统一，WER 口径如何对齐。' },
+      { id: 'deployment', label: '端侧部署', question: '便携眼镜端怎么落地：轻量化、量化、剪枝/蒸馏后的精度—延迟—内存取舍。' },
+    ]
+
+    function contentTypeOf(finding) {
+      if (finding && CONTENT_TYPE_LABELS[String(finding.contentType || '')]) return String(finding.contentType)
+      const category = String((finding && finding.category) || '')
+      if (category === 'C7') return 'internal'
+      if (category === 'C3') return 'repo'
+      if (category === 'C2') return 'dataset'
+      if (category === 'C1') return 'paper'
+      const source = String((finding && finding.source) || '')
+      if (source === 'github') return 'repo'
+      if (source === 'arxiv' || source === 'hf' || source === 'openalex') return 'paper'
+      if (/^[A-Za-z]:[\\/]/.test(source)) return 'internal'
+      return 'news'
+    }
+
+    function contentTypeLabel(value) {
+      return CONTENT_TYPE_LABELS[String(value || '')] || '公开资讯'
+    }
+
+    function dimensionLabel(value) {
+      return DIMENSION_LABELS[String(value || '')] || ''
+    }
+
+    function buildBigPicture(findings) {
+      const list = Array.isArray(findings) ? findings : []
+      return DIMENSION_GUIDES.map(function (guide) {
+        const items = list.filter(function (f) {
+          return f && f.status !== 'dismissed' && f.macro === true && Array.isArray(f.dimensions) && f.dimensions.indexOf(guide.id) >= 0
+        }).sort(function (a, b) {
+          const sa = Number(a.score) || 0
+          const sb = Number(b.score) || 0
+          if (sb !== sa) return sb - sa
+          return (Date.parse(b.lastSeenAt || b.updatedAt || '') || 0) - (Date.parse(a.lastSeenAt || a.updatedAt || '') || 0)
+        })
+        return {
+          id: guide.id,
+          label: guide.label,
+          question: guide.question,
+          count: items.length,
+          items: items.slice(0, 3).map(function (f) {
+            return { id: f.id, title: f.title, contentType: f.contentType, score: f.score, action: f.action, url: f.url }
+          }),
+        }
+      })
+    }
+
     function displayWebTitle(item) {
       const source = String(item && item.source ? item.source : '')
       const title = String(item && item.title ? item.title : '')
-      if (source === 'arxiv' || source === 'hf' || source === 'openalex') return '论文观察：' + (item.topic || '项目相关')
+      if (source === 'arxiv' || source === 'hf' || source === 'openalex') return title.replace(/^(arXiv\s*新论文|HF\s*每日论文|OpenAlex\s*新论文)\s*[:：]\s*/i, '') || ('论文观察：' + (item.topic || '项目相关'))
       if (source === 'github') return title.replace(/^GitHub 最新发布：/, '代码仓库新版本：').replace(/^GitHub /, '')
       if (/[\u4e00-\u9fa5]/.test(title)) return title
       return '项目相关动态：' + (item.topic || '项目')
@@ -432,6 +487,9 @@ const WEB_TOPIC_CLIENT_TERMS = {
       const [specialBusy, setSpecialBusy] = React.useState(false)
       const [specialError, setSpecialError] = React.useState('')
       const [specialResult, setSpecialResult] = React.useState(null)
+      const [findingFilter, setFindingFilter] = React.useState('all')
+      const [dimensionFilter, setDimensionFilter] = React.useState('all')
+      const [findingLimit, setFindingLimit] = React.useState(12)
 
       const load = React.useCallback(async function (sessionId) {
         try {
@@ -658,13 +716,18 @@ const WEB_TOPIC_CLIENT_TERMS = {
         const typeLabel = finding.type === 'gap' ? '缺口' : finding.type === 'risk' ? '风险' : finding.type === 'opportunity' ? '机会' : finding.type === 'action' ? '行动' : '参考'
         const tierLabel = finding.tier === 'realtime' ? '实时' : finding.tier === 'digest' ? '简报' : finding.tier === 'dropped' ? '丢弃' : '入库'
         const statusLabel = finding.status === 'adopted' ? '已采纳' : finding.status === 'dismissed' ? '已忽略' : finding.status === 'seen' ? '已看' : '新'
+        const contentType = contentTypeOf(finding)
+        const dims = Array.isArray(finding.dimensions) ? finding.dimensions.filter(function (d) { return Boolean(DIMENSION_LABELS[d]) }) : []
+        const whyLabel = finding.category === 'C7' ? '需要注意' : (finding.macro ? '对项目大局' : '问题')
+        const actionLabel = finding.category === 'C7' ? '下一步' : (finding.macro ? '全局建议' : '可以怎么用')
         return h(
           'div',
           { key: finding.id, style: S.item },
           h(
             'div',
             { style: S.row },
-            h('span', { style: S.chipOn }, categoryLabel(finding.category)),
+            h('span', { style: S.chipOn }, contentTypeLabel(contentType)),
+            dims.map(function (dim) { return h('span', { key: dim, style: S.chip }, dimensionLabel(dim)) }),
             h('span', { style: S.chip }, typeLabel),
             h('span', { style: S.chip }, tierLabel),
             finding.score ? h('span', { style: S.small }, '分数 ' + finding.score) : null,
@@ -710,20 +773,20 @@ const WEB_TOPIC_CLIENT_TERMS = {
                 ),
               )
             : null,
-          finding.why && (finding.category === 'C7' || !finding.intro)
+          finding.why && (finding.category === 'C7' || finding.macro || !finding.intro)
             ? h(
                 'div',
                 { style: S.findingBlock },
-                h('span', { style: S.findingLabel }, finding.category === 'C7' ? '需要注意' : '问题'),
-                h('p', { style: S.body }, finding.why.replace(/^问题：/, '')),
+                h('span', { style: S.findingLabel }, whyLabel),
+                h('p', { style: S.body }, finding.why.replace(/^问题：/, '').replace(/^对项目大局：/, '')),
               )
             : null,
           finding.action
             ? h(
                 'div',
                 { style: Object.assign({}, S.findingBlock, S.findingAction) },
-                h('span', { style: S.findingLabel }, finding.category === 'C7' ? '下一步' : '可以怎么用'),
-                h('p', { style: S.body }, finding.action.replace(/^初步方向：/, '').replace(/^可以怎么用：/, '')),
+                h('span', { style: S.findingLabel }, actionLabel),
+                h('p', { style: S.body }, finding.action.replace(/^初步方向：/, '').replace(/^可以怎么用：/, '').replace(/^全局建议：/, '')),
               )
             : null,
           h(
@@ -738,6 +801,37 @@ const WEB_TOPIC_CLIENT_TERMS = {
               ? null
               : h('button', { type: 'button', style: S.button, disabled: Boolean(busy), onClick: function () { void act('feedback', { target: 'finding', id: finding.id, value: 'dismissed' }) } }, '忽略'),
           ),
+        )
+      }
+
+      function renderBigPicture(guide) {
+        const items = Array.isArray(guide.items) ? guide.items : []
+        return h(
+          'div',
+          { key: guide.id, style: S.item },
+          h(
+            'div',
+            { style: S.row },
+            h('span', { style: S.chipOn }, guide.label),
+            h('span', { style: S.small }, (guide.count || 0) + ' 条发现'),
+            guide.count
+              ? h('button', { type: 'button', style: S.button, onClick: function () { setFindingFilter('all'); setDimensionFilter(guide.id); setFindingLimit(12) } }, '只看这类')
+              : null,
+          ),
+          h('p', { style: S.body }, guide.question || ''),
+          items.length
+            ? items.slice(0, 2).map(function (item) {
+                return h(
+                  'div',
+                  { key: item.id || item.title, style: S.findingBlock },
+                  h('span', { style: S.findingLabel }, contentTypeLabel(contentTypeOf(item)) + (item.score ? ' · 分数 ' + item.score : '')),
+                  h('p', { style: { margin: 0, fontSize: 12, fontWeight: 600 } }, item.title || ''),
+                  item.action
+                    ? h('p', { style: S.small }, String(item.action).replace(/^全局建议：/, '').replace(/^可以怎么用：/, ''))
+                    : null,
+                )
+              })
+            : h('p', { style: S.small }, '暂无相关发现；联网或调用 insight_finding 后会按这个维度汇总。'),
         )
       }
 
@@ -758,6 +852,17 @@ const WEB_TOPIC_CLIENT_TERMS = {
         ['宽展学习', cards.filter(function (c) { return c.kind === 'extended' })],
         ['DSH 主动记录', cards.filter(function (c) { return c.kind !== 'self' && c.kind !== 'extended' })],
       ].filter(function (group) { return group[1].length })
+      const bigPicture = session && Array.isArray(session.bigPicture) && session.bigPicture.length
+        ? session.bigPicture
+        : buildBigPicture(findings)
+      const typeTabs = ['all', 'paper', 'repo', 'dataset', 'news', 'internal'].map(function (id) {
+        const count = id === 'all' ? findings.length : findings.filter(function (f) { return contentTypeOf(f) === id }).length
+        return { id: id, label: id === 'all' ? '全部' : contentTypeLabel(id), count: count }
+      }).filter(function (tab) { return tab.id === 'all' || tab.count > 0 })
+      const hasDimensions = findings.some(function (f) { return Array.isArray(f.dimensions) && f.dimensions.length > 0 })
+      const typedFindings = findingFilter === 'all' ? findings : findings.filter(function (f) { return contentTypeOf(f) === findingFilter })
+      const visibleFindings = dimensionFilter === 'all' ? typedFindings : typedFindings.filter(function (f) { return Array.isArray(f.dimensions) && f.dimensions.indexOf(dimensionFilter) >= 0 })
+      const shownFindings = visibleFindings.slice(0, findingLimit)
 
       return h(
         'div',
@@ -853,10 +958,70 @@ const WEB_TOPIC_CLIENT_TERMS = {
                 h('span', { style: S.small }, '不会自动启用；随时可以停用。'),
               ),
             ),
+        findings.length
+          ? h('h4', { style: S.sectionTitle }, '项目大局观')
+          : null,
+        findings.length
+          ? h('p', { style: S.small }, '只看对项目完善有全局影响的维度：模型选择 · 模型结构 · 训练方法 · 数据策略 · 端侧部署；零碎小技巧不进这里。')
+          : null,
+        findings.length
+          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } }, bigPicture.map(renderBigPicture))
+          : null,
         h('h4', { style: S.sectionTitle }, '为你发现'),
         findings.length
-          ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } }, findings.slice(0, 12).map(renderFinding))
-          : h('div', { style: S.empty }, session && session.armed ? '还没有发现。点“立即联网”会自动评分并生成“问题 + 初步方向”；专项查询会生成一条参考发现。' : '还没有发现。用上方专项查询生成一条参考发现。'),
+          ? h(
+              'div',
+              { style: S.row },
+              typeTabs.map(function (tab) {
+                const active = findingFilter === tab.id
+                return h(
+                  'button',
+                  {
+                    key: tab.id,
+                    type: 'button',
+                    style: active
+                      ? Object.assign({}, S.chipOn, { cursor: 'pointer', font: 'inherit' })
+                      : Object.assign({}, S.chip, { cursor: 'pointer', font: 'inherit' }),
+                    onClick: function () { setFindingFilter(tab.id); setFindingLimit(12) },
+                  },
+                  tab.label + ' ' + tab.count,
+                )
+              }),
+            )
+          : null,
+        findings.length && hasDimensions
+          ? h(
+              'div',
+              { style: S.row },
+              [{ id: 'all', label: '全部维度' }].concat(DIMENSION_GUIDES.map(function (g) { return { id: g.id, label: g.label } })).map(function (tab) {
+                const active = dimensionFilter === tab.id
+                return h(
+                  'button',
+                  {
+                    key: tab.id,
+                    type: 'button',
+                    style: active
+                      ? Object.assign({}, S.chipOn, { cursor: 'pointer', font: 'inherit' })
+                      : Object.assign({}, S.chip, { cursor: 'pointer', font: 'inherit' }),
+                    onClick: function () { setDimensionFilter(tab.id); setFindingLimit(12) },
+                  },
+                  tab.label,
+                )
+              }),
+            )
+          : null,
+        findings.length
+          ? (shownFindings.length
+              ? h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: 8 } },
+                  shownFindings.map(renderFinding),
+                  visibleFindings.length > shownFindings.length
+                    ? h('button', { type: 'button', style: S.button, onClick: function () { setFindingLimit(findingLimit + 12) } }, '展开更多（还有 ' + (visibleFindings.length - shownFindings.length) + ' 条）')
+                    : null,
+                )
+              : h('div', { style: S.empty }, '这个分类下暂时没有发现；点上面的「全部」或切换维度查看其它条目。'))
+          : h('div', { style: S.empty }, session && session.armed ? '还没有发现。点“立即联网”会按内容类型分类、标记项目维度并生成全局建议；专项查询会生成一条参考发现。' : '还没有发现。用上方专项查询生成一条参考发现。'),
         h('h4', { style: S.sectionTitle }, '疑点提醒'),
         openAlerts.length
           ? h('div', { style: { display: 'flex', flexDirection: 'column', gap: 8 } }, openAlerts.map(renderAlert))

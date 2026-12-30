@@ -26,6 +26,7 @@
 | `cordis.patch.yml` | `insert` 一条 `preset-project`（`@deepseek-ai/dsh-agent-preset`）声明 |
 | `persona.md` | 项目总管人格文本（与 `cordis.patch.yml` 的 `persona.prefix` 相同，便于审阅） |
 | `skills/project-lead/SKILL.md` | 四张清单技能 |
+| `skills/dsh-sync/SKILL.md` | DSH 升级后同步本仓库（调用 `tools/dsh-sync.mjs`，需完整仓库） |
 | `locale/zh.json`、`locale/en.json` | 插件管理器的标题、描述、详情文档路径 |
 | `docs/DETAIL.md` | 本说明 |
 | `icon.svg` | 原创图标（≤256 KB） |
@@ -50,3 +51,7 @@
 ## 自动化工作台技能
 
 `skills/automation-workbench/SKILL.md` 配套仓库 `plugins/` 下的自写 DSH 插件套件（笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同 cowork 模板、桌面 AI 桥等），写明按阶段该用哪个工具，以及「巡检与自愈流程」：插件健康分页检查与热重载、会话日志体检、守卫状态、定时任务核对、产物卫生、短报告格式。工具名以当前会话实际可见为准；没装的插件跳过。
+
+## DSH 升级同步技能
+
+`skills/dsh-sync/SKILL.md` 告诉 agent：新会话发现本机 DSH 版本与仓库根 `.dsh-version` 不一致（或用户说 DSH 升级了）时，从技能目录向上 3 级定位仓库根，先跑 `tools/dsh-sync.mjs --check`，再运行同步并按需重载预设。只安装了 `preset/` 而缺 `tools/` 时会提示下载完整仓库，不会伪造结果。

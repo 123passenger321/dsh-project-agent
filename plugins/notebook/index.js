@@ -374,6 +374,7 @@ function buildContextText(notes) {
   }
   const header = [
     '【笔记本】用户的长期指令与偏好，优先级高于你的默认习惯：先按笔记本执行。',
+    '本笔记本只收长期机制（跨任务/跨项目生效）；单项目的数据、结果与进度看项目自己的文档。',
     '与本轮用户消息冲突时，以本轮用户消息为准；冲突会改变本轮做法的，先用 ask_user_question 问话框确认，需要长期留存的再记 notebook_ask，不得静默丢弃笔记本内容。',
     `共 ${total} 条（待答 ${open.length}）｜单条限 ${MAX_ITEM_CHARS} 字、总限 ${MAX_TOTAL_CHARS} 字｜需要全文用 notebook_list。`,
   ].join('\n')
@@ -465,7 +466,7 @@ function defineTool(def) {
 /** 距上次复盘多久算「到期」。 */
 const REFLECT_INTERVAL_MS = 6 * 60 * 60 * 1000
 /** 复盘简报里回带多少条既有笔记。 */
-const REFLECT_RECENT = 6
+const REFLECT_RECENT = 12
 
 /** 读复盘状态。 */
 function reflectState(meta) {
@@ -479,7 +480,7 @@ function buildReflectBrief(store) {
   const open = notes.filter((note) => note.kind === 'question' && note.status === 'open')
   const answered = notes.filter((note) => note.kind === 'question' && note.status === 'answered')
   const plain = notes.filter((note) => note.kind !== 'question')
-  const recent = plain.slice(-REFLECT_RECENT).map((note) => `- [${note.author === 'user' ? '我' : 'DSH'}] ${firstLine(note.text, 80)}`)
+  const recent = plain.slice(-REFLECT_RECENT).map((note) => `- [${note.id}] [${note.author === 'user' ? '我' : 'DSH'}] ${firstLine(note.text, 80)}`)
   const state = reflectState(store && store.meta)
   const lines = [
     '【笔记本复盘简报】',
@@ -490,9 +491,11 @@ function buildReflectBrief(store) {
   lines.push(
     '',
     '请基于你最近处理过的对话做一次复盘，然后用 notebook_reflect 写回（不带参数调用就是拿这份简报）：',
-    '1) notes：这段工作里值得长期遵守的纲领性结论（用户偏好、硬约束、踩过的坑）。1-3 条，每条一到三句；不要写单任务细节，不要重复已有笔记。',
-    '2) questions：仍然不清楚、必须由用户拍板的问题。0-2 条，要具体、可直接回答；确实没有就在 basis 里说明为什么不需要问。',
-    '3) basis：你依据了哪些对话或材料（一句话）。',
+    '0) 定位：笔记本只写「长期机制」——跨任务、跨项目生效的规则、偏好、禁区、工作方法、DSH 工具/插件/技能机制、本机环境约束。单个项目的实验数据、单次 run 结果、数据集统计、单项目进度/配置一律不写（写进项目自己的文件）；发现已有这类条目就用 removes 移出（会保留在归档文件里）。',
+    '1) notes：新的机制级结论，1-3 条，每条一到三句；能并入已有条目时不要新增，改用 updates 合并改写（保留 id）；不要重复已有笔记。',
+    '2) updates / removes：对已有 DSH 条目的迭代——updates: [{id, text}] 改写被新结论取代或需合并的条目（最多 5 条）；removes: [id] 移出过时/重复/项目细节条目（最多 5 条）。用户写的条目和用户问答不能改删。',
+    '3) questions：仍然不清楚、必须由用户拍板的问题。0-2 条，要具体、可直接回答；确实没有就在 basis 里说明为什么不需要问。',
+    '4) basis：你依据了哪些对话或材料（一句话）。',
   )
   return lines.join('\n')
 }
@@ -504,13 +507,51 @@ function buildReflectBrief(store) {
 function applyReflection(input) {
   const notesIn = Array.isArray(input && input.notes) ? input.notes : []
   const questionsIn = Array.isArray(input && input.questions) ? input.questions : []
-  if (!notesIn.length && !questionsIn.length) {
-    throw new NotebookError('复盘至少要写一条笔记或一个问题；确实都没有时请用 basis 说明，不要空写。', 'notebook/empty-reflection')
+  const updatesIn = Array.isArray(input && input.updates) ? input.updates : []
+  const removesIn = Array.isArray(input && input.removes) ? input.removes : []
+  const basis = String((input && input.basis) || '').trim()
+  if (!notesIn.length && !questionsIn.length && !updatesIn.length && !removesIn.length && !basis) {
+    throw new NotebookError('复盘至少要写一条笔记、一个更新/删除或一个问题；确实都没有时请在 basis 里说明，不要空写。', 'notebook/empty-reflection')
   }
   return exclusive(async () => {
     const store = await loadStore()
-    const created = { notes: [], questions: [], skipped: [] }
+    const created = { notes: [], questions: [], updated: [], removed: [], skipped: [] }
     const now = new Date().toISOString()
+    for (const raw of updatesIn.slice(0, 5)) {
+      try {
+        const id = raw && typeof raw === 'object' && typeof raw.id === 'string' ? raw.id.trim() : ''
+        const source = raw && typeof raw === 'object' ? raw.text : ''
+        const text = cleanText(typeof source === 'string' ? source : '', '复盘更新')
+        const target = store.notes.find((note) => note.id === id)
+        if (!target) {
+          created.skipped.push('更新失败，找不到条目：' + firstLine(id, 20))
+          continue
+        }
+        if (target.author === 'user') {
+          created.skipped.push('不能改用户条目：' + firstLine(target.text, 30))
+          continue
+        }
+        target.text = text
+        target.updatedAt = now
+        created.updated.push(target)
+      } catch (error) {
+        created.skipped.push('更新失败：' + String(error?.message ?? error))
+      }
+    }
+    for (const raw of removesIn.slice(0, 5)) {
+      const id = typeof raw === 'string' ? raw.trim() : ''
+      const index = store.notes.findIndex((note) => note.id === id)
+      if (index < 0) {
+        created.skipped.push('删除失败，找不到条目：' + firstLine(id, 20))
+        continue
+      }
+      if (store.notes[index].author === 'user') {
+        created.skipped.push('不能删用户条目：' + firstLine(store.notes[index].text, 30))
+        continue
+      }
+      const [removed] = store.notes.splice(index, 1)
+      created.removed.push(removed)
+    }
     for (const raw of notesIn.slice(0, 3)) {
       const source = raw && typeof raw === 'object' ? raw.text : raw
       const text = cleanText(typeof source === 'string' ? source : '', '复盘笔记')
@@ -555,9 +596,11 @@ function applyReflection(input) {
     store.meta = {
       ...(store.meta || {}),
       lastReflectAt: Date.now(),
-      lastReflectBasis: String((input && input.basis) || '').slice(0, 300),
+      lastReflectBasis: basis.slice(0, 300),
       lastReflectNotes: created.notes.length,
       lastReflectQuestions: created.questions.length,
+      lastReflectUpdates: created.updated.length,
+      lastReflectRemoves: created.removed.length,
     }
     await saveStore(store.notes, store.meta)
     return { created, notes: store.notes }
@@ -577,7 +620,7 @@ function toolDefinitions(ctx) {
     defineTool({
       name: 'notebook_add',
       description:
-        'Append one plain note, recorded with author "dsh" so the user can tell it apart from their own notes. Use it for durable facts worth reusing: project conventions, environment quirks, review preferences. The user sees it immediately and may edit or delete it.',
+        'Append one durable MECHANISM-level note, recorded with author "dsh" so the user can tell it apart from their own notes. Only for long-lived rules/preferences/methods/tool-and-environment facts that apply across tasks and projects. Do NOT record single-project data, experiment results, dataset statistics or task progress here — those belong in the project\'s own files. Prefer notebook_update to merge into an existing note instead of duplicating.',
       parameters: {
         text: { type: 'string', required: true, description: 'The note body, at most 8000 characters.' },
       },
@@ -631,22 +674,42 @@ function toolDefinitions(ctx) {
     defineTool({
       name: 'notebook_reflect',
       description:
-        'Notebook self-reflection. Called without arguments it returns a brief: the notebook state, recent notes, pending questions and what to reflect on. Called with notes/questions/basis it writes the reflection back: notes become DSH-authored notes, questions become pending questions the user answers in the notebook page. Run it about every 3 tasks, when the user asks for a review, or when the injected context says a reflection is due.',
+        'Notebook self-reflection with changelog-style iteration. The notebook stores ONLY long-lived MECHANISM-level knowledge (rules, preferences, methods, DSH tool/plugin mechanics, environment constraints) — never single-project data/results/progress. Called without arguments it returns a brief: state, recent notes with ids, pending questions, what to reflect on. Called with notes/updates/removes/questions/basis it writes back: notes add DSH-authored notes, updates rewrite existing DSH entries to merge/supersede them, removes delete obsolete/duplicate/project-specific DSH entries, questions become pending questions for the user. Run it about every 3 tasks, when the user asks for a review, or when the injected context says a reflection is due.',
       parameters: {
-        notes: { type: 'array', items: { type: 'string' }, description: 'Long-lived conclusions from recent work, 1-3 items. Not single-task details.' },
+        notes: { type: 'array', items: { type: 'string' }, description: 'New mechanism-level conclusions from recent work, 1-3 items. Not project-specific data or single-task details; merge into an existing note with updates when possible.' },
+        updates: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              id: { type: 'string' },
+              text: { type: 'string' },
+            },
+            required: ['id', 'text'],
+          },
+          description: 'Merge or supersede existing DSH-authored notes: [{id, text}], up to 5. Keep the id so the entry is rewritten instead of duplicated.',
+        },
+        removes: { type: 'array', items: { type: 'string' }, description: 'Ids of obsolete/duplicate/project-specific DSH-authored entries to remove, up to 5.' },
         questions: { type: 'array', items: { type: 'string' }, description: 'Open decisions only the user can settle, 0-2 items.' },
         basis: { type: 'string', description: 'One line: which conversations or materials this reflection relied on.' },
       },
       execute: async (args) => {
         const hasNotes = Array.isArray(args.notes) && args.notes.length > 0
         const hasQuestions = Array.isArray(args.questions) && args.questions.length > 0
-        if (!hasNotes && !hasQuestions) {
+        const hasUpdates = Array.isArray(args.updates) && args.updates.length > 0
+        const hasRemoves = Array.isArray(args.removes) && args.removes.length > 0
+        const hasBasis = typeof args.basis === 'string' && args.basis.trim().length > 0
+        if (!hasNotes && !hasQuestions && !hasUpdates && !hasRemoves && !hasBasis) {
           return buildReflectBrief(await loadStore())
         }
         const { created, notes } = await applyReflection(args)
         const openCount = notes.filter((note) => note.kind === 'question' && note.status === 'open').length
-        const lines = [`复盘已写回：新增笔记 ${created.notes.length} 条、新问题 ${created.questions.length} 个（当前待答 ${openCount}）。`]
+        const lines = [
+          `复盘已写回：新增笔记 ${created.notes.length} 条、更新 ${created.updated.length} 条、移出 ${created.removed.length} 条、新问题 ${created.questions.length} 个（当前待答 ${openCount}）。`,
+        ]
         for (const note of created.notes) lines.push(`- 笔记 [${note.id}] ${firstLine(note.text, 60)}`)
+        for (const note of created.updated) lines.push(`- 更新 [${note.id}] ${firstLine(note.text, 60)}`)
+        for (const note of created.removed) lines.push(`- 移出 [${note.id}] ${firstLine(note.text, 60)}`)
         for (const question of created.questions) lines.push(`- 问题 [${question.id}] ${firstLine(question.text, 60)}`)
         for (const skipped of created.skipped) lines.push(`- 跳过：${skipped}`)
         return lines.join('\n')
@@ -730,9 +793,11 @@ const ASK_FIRST_RULES = [
 /** 常驻规则。 */
 const NOTEBOOK_RULES = [
   '笔记本是你的长期指令：先按笔记本执行；与本轮用户消息冲突时以本轮用户消息为准，并把冲突用 notebook_ask 记成问题。',
+  '笔记本只收「长期机制」：跨任务、跨项目生效的规则、偏好、禁区、工作方法、DSH 工具/插件/技能机制、本机环境约束。单个项目的实验数据、单次运行结果、数据集统计、单项目进度/配置不要写进笔记本，写进项目自己的文档或任务文件夹。',
+  '笔记本按 changelog 方式迭代维护：新结论能并入旧条目就用 notebook_update 合并改写（保留 id）；被取代或过时的旧条目改写或 notebook_delete；不重复追加。用户写的条目不能改删。',
   '笔记不清、互相矛盾或缺关键信息时，先按上面的「问话框优先」规则用 ask_user_question 澄清；只有不阻塞本轮、需要长期留存的决策才用 notebook_ask 记录，不要在聊天里反复追问同一个问题。',
   '未回答的问题按最保守解释执行；最多 5 个待答问题。',
-  '每完成约 3 个任务、或看到「笔记本复盘到期」提示时，调用 notebook_reflect 做一次复盘：把纲领性结论写成 notes，把需要用户拍板的事写成 questions。',
+  '每完成约 3 个任务、或看到「笔记本复盘到期」提示时，调用 notebook_reflect 做一次复盘：把机制级结论写成 notes，能用 updates / removes 迭代就一并做，把需要用户拍板的事写成 questions。',
   '复盘不能走过场：如果连续两次复盘都没有提出任何问题，要回头检查是否漏问了用户的真实意图（例如验收口径、优先级、取舍）。',
 ].join('')
 

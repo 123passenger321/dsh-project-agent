@@ -15,3 +15,4 @@
         resumeSilentStops: false
         writeReport: true
         includeInPrompt: true
+        askOnBlocker: true

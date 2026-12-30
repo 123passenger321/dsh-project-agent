@@ -4,7 +4,7 @@
 
 | 目录 | 是什么 | 给谁 |
 |---|---|---|
-| [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置 PTC 之上固化一整套项目工作方式，并附带 `project-lead` 技能 | 想让 DSH 当项目总管的人 |
+| [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置 PTC 之上固化一整套项目工作方式，附带 `project-lead` 与 `dsh-sync`（DSH 升级自动同步）技能 | 想让 DSH 当项目总管的人 |
 | [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（30 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板/可离线复现）、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
 | [`tools/`](tools/README.md) | **DSH 升级自动同步工具** `dsh-sync.mjs`：DSH 出新版后自动重建预设、跟进依赖与文档并校验 | 维护本仓库 / 想一键跟上 DSH 新版的人 |
 
@@ -12,7 +12,7 @@
 
 ## 项目总管（`preset/`）做了什么
 
-以内置 PTC 预设（`run_code`）为基线，换上一份中文工作协议（persona）并加一个 `project-lead` 技能：
+以内置 PTC 预设（`run_code`）为基线，换上一份中文工作协议（persona）并加 `project-lead` 与 `dsh-sync` 技能：
 
 - **开工先做能力匹配**：先列出命中的 skill / 插件 / 工具 / 角色，能用现成的不手写，相关 skill 先加载；含糊决策先问，缺陷修复先自查。
 - **复杂任务默认组队**：`agent_teams_*`（按需 3–5 人，写清交付物、验收标准、写作用域）或 `subagent` / `subagent_fork` 并行；简单任务自己做。
@@ -21,6 +21,7 @@
 - **跨 AI 协同只认真实调用**：`cowork_*`、`promptbridge_*`、`qwen-client` 等要留溯源证据、必要时活体检测；不把单侧结果说成双模型结果。
 - **省 token 与交付**：短输出、精炼证据、大文件先检索/摘要、handoff 交接；`present` 交付文件 + 证据（路径/命令/退出码）+ 未验证项与风险；任务产物放独立文件夹、副产物事后清理、长期约定只记纲领进笔记本。
 - **自动化工作台**：配套 `automation-workbench` 技能，写明 `plugins/` 里自写插件的按阶段用法与「巡检与自愈流程」（插件健康检查/热重载、会话日志体检、守卫状态、定时任务核对、产物卫生、短报告格式）。
+- **DSH 升级自动同步**：内置 `dsh-sync` 技能与 persona 规则——每次新会话开工若发现本机 DSH 版本与仓库 `.dsh-version` 不一致（或用户说 DSH 升级了），就加载技能运行仓库根的 `tools/dsh-sync.mjs` 重建预设/更新文档并校验；需要完整仓库（`preset/` 与 `tools/` 同级）。
 - 技能目录从当前 profile 动态解析；**不含任何写死的本机路径**。
 - 检测到当前 profile 装了 `@local/cowork` 时，自动挂上 `cowork_*` 工具；没装则跳过。
 - 工具面跟随内置 PTC 预设（`tools/dsh-sync.mjs` 会按新版内置 PTC 模板重建）。
@@ -39,7 +40,7 @@
 
 ## 代码评审（Windows）
 
-DSH **0.4.0-rc.1 起**内置 `forge-github` 已修复 Windows 换行问题（GraphQL 请求改为经 stdin 的 `--input -` 传递），**不再需要额外的修复包**；0.3.0-rc.x 时代的 `forge-github-win-fix/` 已从本仓库移除（需要可从 git 历史找回），请同时卸载旧的 `@local/dsh-forge-github-win` bundle、恢复内置 `forge-github` 行。
+DSH **0.4.0-rc.2 起**内置 `forge-github` 已修复 Windows 换行问题（GraphQL 请求改为经 stdin 的 `--input -` 传递），**不再需要额外的修复包**；0.3.0-rc.x 时代的 `forge-github-win-fix/` 已从本仓库移除（需要可从 git 历史找回），请同时卸载旧的 `@local/dsh-forge-github-win` bundle、恢复内置 `forge-github` 行。
 
 使用「代码评审」页仍需本机有 GitHub CLI 并登录：
 
@@ -52,7 +53,7 @@ gh auth login
 
 ## 环境要求
 
-- DSH Desktop 或 Web **0.4.0-rc.1**（本仓库对齐的版本；升级 DSH 后运行 `node tools/dsh-sync.mjs` 同步）
+- DSH Desktop 或 Web **0.4.0-rc.2**（本仓库对齐的版本；升级 DSH 后运行 `node tools/dsh-sync.mjs` 同步）
 - Windows / macOS / Linux（`preset/` 与 `plugins/` 跨平台；cowork 的 Kimi 控制车道仅 Windows）
 - Node.js ≥ 20（桌面版自带 Node 亦可），以及 pnpm / npm（可选：跑测试或更新依赖）
 
@@ -70,7 +71,7 @@ gh auth login
 plugin_manager({ action: 'install_bundle', target: '<仓库目录>/preset' })
 ```
 
-无第三方依赖，全部插件引用 DSH 内置包。安装后新开一个会话即可在模式选择器里看到「项目总管」。
+无第三方依赖，全部插件引用 DSH 内置包。安装后新开一个会话即可在模式选择器里看到「项目总管」。想让「DSH 升级后自动同步」生效，请克隆/下载完整仓库（`preset/` 与 `tools/` 都在）再安装 `preset/`；只单独拷贝 `preset/` 时 `dsh-sync` 技能会提示缺少同步脚本。
 
 ### 2) 代码评审页依赖
 
@@ -78,7 +79,7 @@ plugin_manager({ action: 'install_bundle', target: '<仓库目录>/preset' })
 
 ## DSH 升级后自动同步（`tools/dsh-sync.mjs`）
 
-DSH 每次升级后（新版本会改内置预设的插件清单、依赖版本或移除旧 API），运行：
+DSH 每次升级后（新版本会改内置预设的插件清单、依赖版本或移除旧 API）。项目总管预设自带 `dsh-sync` 技能：升级后的新会话发现版本不一致会按技能自动同步；也可以手动运行：
 
 ```powershell
 # 只检查，不改文件
@@ -114,7 +115,7 @@ node plugins/cowork/cli.mjs --demo "测试"   # cowork 离线流水线（可选�
 ```
 
 - `dsh-sync.mjs --check` 会报告：preset 是否与当前内置 PTC 模板一致、persona 是否同步、文档版本号、插件 API 静态扫描。
-- 安装后可在 `plugin_manager` 里确认：`include:preset-project` 为 `active`；内置 `include:forge-github` 为 `active`（0.4.0-rc.1+ 不再有 `forge-github-win`）。
+- 安装后可在 `plugin_manager` 里确认：`include:preset-project` 为 `active`；内置 `include:forge-github` 为 `active`（0.4.0-rc.2+ 不再有 `forge-github-win`）。
 
 ## 已知限制
 

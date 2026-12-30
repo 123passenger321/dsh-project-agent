@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto'
 export const name = 'dsh-resume-guard'
 export const inject = ['tools', 'systemPrompt']
 
-const VERSION = '0.1.2'
+const VERSION = '0.2.0'
 
 const DEFAULTS = {
   enabled: true,
@@ -39,6 +39,7 @@ const DEFAULTS = {
   reportDir: '',             // 默认 <会话 cwd>/.dsh-guard
   stateDir: '',              // 默认 ~/.dsh/resume-guard
   includeInPrompt: true,
+  askOnBlocker: true,        // 检测到外部阻塞（如 cowork 另一端没额度）时：暂停续跑并询问下一步
 }
 
 const MAX_TEXT = 2000
@@ -71,6 +72,7 @@ export function normalizeConfig(raw) {
     reportDir: typeof c.reportDir === 'string' ? c.reportDir.trim() : '',
     stateDir: typeof c.stateDir === 'string' ? c.stateDir.trim() : '',
     includeInPrompt: c.includeInPrompt !== false,
+    askOnBlocker: c.askOnBlocker !== false,
   }
 }
 
@@ -138,8 +140,8 @@ export function isFatalFailure(error) {
   const { message, code, status } = normalizeFailure(error)
   if ([400, 401, 402, 403, 404, 422].includes(status)) return true
   const c = code.toLowerCase()
-  if (/auth|unauthor|forbidden|invalid.?api.?key|permission|quota|billing|insufficient|model.?not.?found|context.?length|invalid.?request/.test(c)) return true
-  if (/余额|额度|欠费|无权|未登录|请升级|鉴权|invalid\s*api\s*key|unauthorized|forbidden|model\s*not\s*found|context.?length/i.test(message)) return true
+  if (/auth|unauthor|forbidden|invalid.?api.?key|permission|quota|billing|insufficient|model.?not.?found|context.?length|invalid.?request|resource.?exhausted|usage.?limit/.test(c)) return true
+  if (/余额|额度|欠费|无权|未登录|请升级|鉴权|invalid\s*api\s*key|unauthorized|forbidden|model\s*not\s*found|context.?length|usage\s*limit|insufficient\s*(?:balance|quota)|resource_exhausted|billing\s*cycle|套餐暂不支持|quota/i.test(message)) return true
   return false
 }
 
@@ -148,6 +150,7 @@ export function decideResume(state, cfg, now) {
   if (!cfg.enabled) return { action: 'skip', reason: 'disabled' }
   if (!cfg.autoResume) return { action: 'skip', reason: 'auto-resume-off' }
   if (state.gaveUp) return { action: 'skip', reason: 'gave-up' }
+  if (state.blocker) return { action: 'skip', reason: 'blocked' }
   if (state.chainCount >= cfg.maxAutoResume) return { action: 'giveup', reason: 'cap' }
   const hourAgo = now - 3600_000
   const recent = (state.resumeTimes || []).filter((t) => Number(t) > hourAgo)
@@ -201,6 +204,119 @@ export function buildResumeText(checkpoint, attempt, max) {
   return lines.join('\n')
 }
 
+// ---------- 阻塞检测（先查问题，再决定续不续跑） ----------
+
+const QUOTA_TEXT_RE = /(?:you['’]?ve\s+)?reached\s+your\s+usage\s+limit|usage\s+limit\s+for\s+this\s+billing\s+cycle|insufficient\s+balance|resource_exhausted|quota\s+will\s+be\s+refreshed|余额不足|额度(?:已)?(?:用[完尽]|不足|耗尽)|配额(?:已)?(?:用[完尽]|不足|耗尽)|积分不足|请升级会员|套餐暂不支持|没\s*token|没有\s*token|缺\s*token|token\s*(?:已)?(?:用[完尽]|耗尽|不足)|没(?:有)?(?:额度|配额)/i
+const LANE_HINT_RE = /(kimi|kimi-absent|kimi-degraded|kimi\s*缺席|kimi\s*本轮生成失败|kimi\s*未覆盖|cowork|另一侧|对面)/i
+const PARTNER_DOWN_RE = /(尚未发布本机控制端点|控制连接被拒绝|本机控制端点文件|缺少\s*api\s*key|api\s*key\s*未配置|未登录|请登录|登录已过期|invalid\s*api\s*key|unauthorized)/i
+const FILE_READ_TOOLS = new Set(['read', 'grep', 'glob', 'edit', 'write', 'apply_patch', 'ops_read_files', 'ops_grep', 'ops_glob', 'ops_write'])
+
+const PARTNER_OPTIONS = [
+  'A. 仅用 DSH 单侧继续完成本次任务（本次不要求 Kimi 参与）',
+  'B. 更换 Kimi 账号 / 充值或恢复额度后重试',
+  'C. 先暂停，保留断点，稍后手动 /resume-guard 继续',
+  'D. 终止本次任务',
+]
+
+function snippetAround(text, regex, radius = 140) {
+  const match = regex.exec(text)
+  if (!match) return clip(text, 300)
+  const start = Math.max(0, match.index - radius)
+  const end = Math.min(text.length, match.index + match[0].length + radius)
+  return (start > 0 ? '…' : '') + text.slice(start, end).replace(/\s+/g, ' ').trim() + (end < text.length ? '…' : '')
+}
+
+/**
+ * 从最近的工具结果 / 模型回复里找「未解决的外部阻塞」。
+ * 只认明确证据（例如 cowork 报告里的 Kimi 额度用尽 / 未登录），避免把普通报错当成阻塞。
+ * signals: [{ kind: 'tool'|'assistant', name?, text, at }]（最新在后）
+ */
+export function detectBlocker(signals) {
+  if (!Array.isArray(signals)) return null
+  for (let index = signals.length - 1; index >= 0; index -= 1) {
+    const signal = signals[index]
+    if (!signal || typeof signal.text !== 'string' || !signal.text) continue
+    const text = signal.text
+    const at = Number(signal.at) || 0
+    if (signal.kind === 'tool' && FILE_READ_TOOLS.has(String(signal.name || ''))) continue
+    const laneHint = LANE_HINT_RE.test(text)
+    if (laneHint && QUOTA_TEXT_RE.test(text)) {
+      const evidence = snippetAround(text, QUOTA_TEXT_RE)
+      return {
+        kind: 'cowork-quota',
+        scope: 'partner',
+        label: 'Cowork 另一端（Kimi）额度/余额已用尽',
+        detail: evidence,
+        evidence,
+        at,
+        options: PARTNER_OPTIONS.slice(),
+      }
+    }
+    if (laneHint && PARTNER_DOWN_RE.test(text)) {
+      const evidence = snippetAround(text, PARTNER_DOWN_RE)
+      return {
+        kind: 'cowork-unavailable',
+        scope: 'partner',
+        label: 'Cowork 另一端（Kimi）当前不可用（需要人工处理）',
+        detail: evidence,
+        evidence,
+        at,
+        options: PARTNER_OPTIONS.slice(),
+      }
+    }
+  }
+  return null
+}
+
+function blockerFromFailure(cause) {
+  const message = (cause && (cause.message || (cause.failure && cause.failure.message))) || ''
+  const status = Number(cause && cause.status) || 0
+  const quota = status === 402 || /(quota|billing|insufficient|余额|额度|欠费|usage\s*limit|resource_exhausted|充值)/i.test(message)
+  const auth = status === 401 || status === 403 || /invalid\s*api\s*key|unauthorized|forbidden|鉴权|未登录|请升级会员|无权|套餐暂不支持/i.test(message)
+  const label = quota ? '模型/账号额度或余额不足，无法继续请求' : auth ? '模型/账号鉴权失败，无法继续请求' : '遇到不可自动恢复的错误'
+  return {
+    kind: quota ? 'model-quota' : auth ? 'model-auth' : 'fatal',
+    scope: 'own',
+    label,
+    detail: clip(message, 300),
+    evidence: clip(message, 300),
+    at: (cause && cause.at) || Date.now(),
+    options: [
+      'A. 充值 / 更换账号 / 更新凭据后，手动输入 /resume-guard 继续',
+      'B. 先暂停，保留断点，稍后处理',
+      'C. 终止本次任务',
+    ],
+  }
+}
+
+/** 检测到阻塞时发给模型的那条消息：指出问题并要求向用户询问下一步（不是续跑）。 */
+export function buildBlockedText(checkpoint) {
+  const cp = checkpoint || {}
+  const blocker = cp.blocker || {}
+  const objective = cp.objective || {}
+  const progress = cp.progress || {}
+  const todos = Array.isArray(progress.todos) ? progress.todos : []
+  const pendingTodos = todos.filter((todo) => todo && todo.status !== 'completed')
+  const resume = cp.resume || {}
+  const lines = []
+
+  lines.push('【断点续跑已暂停 · 检测到阻塞，需要你决定下一步】')
+  lines.push(`系统在自动续跑前检查了最近执行记录，发现一个问题：${blocker.label || '任务被外部条件阻塞'}`)
+  if (blocker.detail) lines.push(`- 具体原因：${clip(blocker.detail, 300)}`)
+  if (blocker.evidence && blocker.evidence !== blocker.detail) lines.push(`- 原始证据：${clip(blocker.evidence, 300)}`)
+  lines.push(`- 自动续跑已暂停：不会再自动重试本次任务（已自动续跑 ${resume.attempts || 0}/${resume.max || 0} 次），直到你或用户给出新的指示。`)
+  if (objective.user) lines.push(`- 原任务：${clip(objective.user, 200)}`)
+  if (pendingTodos.length) lines.push(`- 剩余待办：${pendingTodos.length} 项（如后续继续，先核实进度，不要重做已完成步骤）`)
+  lines.push('')
+  lines.push('请按下面做，不要自行重试原任务：')
+  lines.push('1. 先向用户明确指出上面这个问题（用通俗的话：会发生什么 → 为什么 → 我该怎么办），不要把它说成任务完成；')
+  lines.push('2. 用 ask_user_question 询问下一步（如果当前没有该工具，就在回复里直接列出选项），选项至少包含：')
+  const options = Array.isArray(blocker.options) && blocker.options.length ? blocker.options : ['A. 继续', 'B. 先暂停', 'C. 终止']
+  for (const option of options) lines.push(`   - ${option}`)
+  lines.push('3. 在用户明确选择之前，不要重复调用同一条失败的路（例如 cowork_run / cowork 修复重跑），也不要自行继续。')
+  return lines.join('\n')
+}
+
 /** 放弃自动续跑时写到工作区的中断档案。 */
 export function buildReport(checkpoint) {
   const progress = checkpoint.progress || {}
@@ -216,6 +332,21 @@ export function buildReport(checkpoint) {
   lines.push(`- 时间：${formatClock(cause.at || checkpoint.updatedAt)}`)
   lines.push(`- 原因：${cause.label || '异常中断'}${cause.message ? '（' + clip(cause.message, 300) + '）' : ''}`)
   lines.push(`- 自动续跑：已尝试 ${checkpoint.resume?.attempts || 0}/${checkpoint.resume?.max || 0} 次，未得到最终结果`)
+  if (checkpoint.blocker) {
+    const blocker = checkpoint.blocker
+    lines.push('')
+    lines.push('## 检测到的阻塞（已暂停自动续跑）')
+    lines.push(`- 类型：${blocker.label || blocker.kind || '外部阻塞'}`)
+    if (blocker.detail) lines.push(`- 说明：${clip(blocker.detail, 500)}`)
+    if (blocker.evidence && blocker.evidence !== blocker.detail) lines.push(`- 证据：${clip(blocker.evidence, 500)}`)
+    if (Array.isArray(blocker.options) && blocker.options.length) {
+      lines.push('')
+      lines.push('## 需要你决定下一步')
+      for (const option of blocker.options) lines.push(`- ${option}`)
+      lines.push('')
+      lines.push('选定后直接回复本会话即可；选「暂停」则保留断点，之后输入 `/resume-guard` 可手动继续。')
+    }
+  }
   lines.push('')
   lines.push('## 要做到什么')
   if (objective.goal) lines.push(`- 目标：${clip(objective.goal, 1000)}`)
@@ -259,6 +390,8 @@ export const __internals = {
   isFatalFailure,
   decideResume,
   buildResumeText,
+  detectBlocker,
+  buildBlockedText,
   buildReport,
   normalizeConfig,
 }
@@ -270,6 +403,7 @@ const PROMPT_TEXT = [
   '- 长任务每完成一个阶段就更新待办（todo_write），这样异常中断后的断点摘要才准确。',
   '- 看到「【断点续跑】」消息时：先读断点摘要里列出的文件和待办，核实当前状态，再从未完成处继续；不要重做已完成步骤。',
   '- 收到「【断点续跑】」后，本轮必须给出结果或明确卡点，不要再次静默停下。',
+  '- 续跑前先检查上一轮工具结果/回复里有没有未解决的阻塞（例如 cowork 另一端没 token / 额度用尽、需要登录或升级）：发现阻塞就停止重试，明确告诉用户问题是什么，并用 ask_user_question 询问下一步（单侧继续 / 换账号或充值后重试 / 暂停保留断点 / 终止），不要反复调用同一条失败的路。',
 ].join('\n')
 
 function textOfContent(content) {
@@ -350,6 +484,10 @@ export function apply(ctx, rawConfig) {
       lastErrorTurn: -1,
       lastPersisted: '',
       cwdResolved: false,
+      signals: [],
+      toolNames: new Map(),
+      blocker: null,
+      blockerNotified: false,
     }
   }
 
@@ -369,6 +507,29 @@ export function apply(ctx, rawConfig) {
     if (!agents || typeof agents.get !== 'function') return undefined
     const live = agents.get(state.id)
     return live === state.agent ? live : undefined
+  }
+
+  function setToolName(state, callId, name) {
+    if (!callId || !name) return
+    state.toolNames.set(String(callId), String(name))
+    if (state.toolNames.size > 80) state.toolNames.delete(state.toolNames.keys().next().value)
+  }
+
+  function pushSignal(state, signal) {
+    state.signals.push(signal)
+    if (state.signals.length > 16) state.signals.splice(0, state.signals.length - 16)
+  }
+
+  function sendOwnFollowup(state, text) {
+    const message = {
+      id: randomUUID(),
+      role: 'user',
+      content: [{ type: 'text', text }],
+      source: { kind: 'user' },
+    }
+    state.ownMessageIds.add(message.id)
+    if (state.ownMessageIds.size > MAX_OWN_IDS) state.ownMessageIds.delete(state.ownMessageIds.values().next().value)
+    state.agent.followup(message)
   }
 
   function sessionCwd(state) {
@@ -466,6 +627,7 @@ export function apply(ctx, rawConfig) {
           goalState: goal,
         },
         progress: progressSnapshot(state),
+        blocker: state.blocker || null,
         resume: {
           attempts: state.chainCount,
           max: cfg.maxAutoResume,
@@ -517,6 +679,7 @@ export function apply(ctx, rawConfig) {
       return
     }
     if (decision.action !== 'resume') return
+    if (state.blocker) return
     if (state.timer) return
     state.pendingCause = cause
     state.timerAt = Date.now() + decision.delay
@@ -536,11 +699,46 @@ export function apply(ctx, rawConfig) {
   function giveUp(state, why) {
     clearTimer(state)
     state.gaveUp = true
+    if (why === 'fatal' && !state.blocker) state.blocker = blockerFromFailure(state.pendingCause)
     const checkpoint = persist(state, 'gave_up')
     const file = checkpoint ? writeReportFile(state, checkpoint) : ''
-    const reason = why === 'hourly-cap' ? '本小时自动续跑次数已达上限' : '自动续跑次数已用尽'
+    const reason = why === 'fatal' ? '遇到不可自动恢复的错误' : why === 'hourly-cap' ? '本小时自动续跑次数已达上限' : '自动续跑次数已用尽'
     warn(`会话 ${state.id} ${reason}，模型仍未给出结果。` + (file ? ` 中断档案：${file}` : ''))
     state.lastReportFile = file
+  }
+
+  /** 检测到外部阻塞：暂停自动续跑、写报告，并发一条「指出问题 + 询问下一步」的消息（不重试原任务）。 */
+  function blockAndAsk(state, blocker) {
+    clearTimer(state)
+    state.blocker = blocker
+    state.gaveUp = true
+    state.pendingCause = state.pendingCause || { kind: 'blocked', label: blocker.label, message: blocker.detail, at: blocker.at || Date.now() }
+    const checkpoint = persist(state, 'blocked')
+    const file = checkpoint ? writeReportFile(state, checkpoint) : ''
+    if (file) state.lastReportFile = file
+    warn(`会话 ${state.id} 检测到阻塞「${blocker.label}」，已暂停自动续跑。` + (file ? ` 中断档案：${file}` : ''))
+    if (!cfg.askOnBlocker || state.blockerNotified) return
+    const agent = currentAgent(state)
+    if (!agent) return
+    if (agent.status !== 'idle') {
+      if (!state.timer) {
+        state.timer = setTimeout(() => {
+          state.timer = null
+          state.timerAt = 0
+          if (state.blocker) blockAndAsk(state, state.blocker)
+        }, 5000)
+        state.timer.unref?.()
+      }
+      return
+    }
+    state.blockerNotified = true
+    try {
+      const text = buildBlockedText(checkpoint || persist(state, 'blocked'))
+      sendOwnFollowup(state, text)
+    } catch (error) {
+      state.blockerNotified = false
+      warn('发送阻塞询问失败：' + (error && error.message ? error.message : String(error)))
+    }
   }
 
   async function attemptResume(state) {
@@ -604,18 +802,7 @@ export function apply(ctx, rawConfig) {
       if (!via) {
         const checkpoint = readCheckpoint(state.id) || persist(state, 'resumed')
         const text = buildResumeText(checkpoint, state.chainCount, cfg.maxAutoResume)
-        const message = {
-          id: randomUUID(),
-          role: 'user',
-          content: [{ type: 'text', text }],
-          source: { kind: 'user' },
-        }
-        state.ownMessageIds.add(message.id)
-        if (state.ownMessageIds.size > MAX_OWN_IDS) {
-          const first = state.ownMessageIds.values().next().value
-          state.ownMessageIds.delete(first)
-        }
-        state.agent.followup(message)
+        sendOwnFollowup(state, text)
         via = 'followup'
       }
 
@@ -646,6 +833,15 @@ export function apply(ctx, rawConfig) {
   function markAbnormal(state, cause) {
     if (state.gaveUp) return // 已经放弃；等用户下一条真实消息再重置
     state.pendingCause = state.pendingCause || cause
+    if (cause.kind === 'fatal') {
+      giveUp(state, 'fatal')
+      return
+    }
+    const blocker = detectBlocker(state.signals)
+    if (blocker) {
+      blockAndAsk(state, blocker)
+      return
+    }
     persist(state, 'interrupted')
     schedule(state, state.pendingCause)
   }
@@ -695,6 +891,8 @@ export function apply(ctx, rawConfig) {
       const resume = checkpoint.resume || {}
       if (Number.isFinite(Number(resume.attempts))) state.chainCount = Math.max(0, Number(resume.attempts))
       if (checkpoint.cause) state.pendingCause = checkpoint.cause
+      if (checkpoint.blocker) state.blocker = checkpoint.blocker
+      if (checkpoint.status === 'gave_up' || checkpoint.status === 'blocked') state.gaveUp = true
       state.cwd = checkpoint.cwd || state.cwd
       state.hydratedFrom = checkpoint.status
     } catch {
@@ -773,6 +971,10 @@ export function apply(ctx, rawConfig) {
         state.resumeTimes = []
         state.gaveUp = false
         state.pendingCause = null
+        state.blocker = null
+        state.blockerNotified = false
+        state.signals = []
+        state.toolNames.clear()
         clearTimer(state)
         return
       }
@@ -786,7 +988,36 @@ export function apply(ctx, rawConfig) {
       if (event.type === 'tool/call') {
         const data = event.data || {}
         state.toolCalls += 1
+        setToolName(state, data.callId, data.name)
         captureTool(state, data.name, data.arguments)
+        return
+      }
+
+      if (event.type === 'tool/ptc-dispatch') {
+        const data = event.data || {}
+        setToolName(state, data.subCallId, data.name)
+        return
+      }
+
+      if (event.type === 'tool/result') {
+        const data = event.data || {}
+        const message = data.message || {}
+        const callId = String(message.toolCallId || message.callId || (message.source && message.source.callId) || '')
+        const toolName = state.toolNames.get(callId) || 'tool'
+        const text = textOfToolResult(data)
+        if (text) {
+          pushSignal(state, { kind: 'tool', name: toolName, text: clip(text, 6000), at: Date.now() })
+        }
+        if (toolName === 'ask_user_question' || /"answers"\s*:\s*\[/.test(text)) {
+          // 用户已经回答「下一步」询问 → 解除阻塞暂停，恢复守护
+          state.blocker = null
+          state.blockerNotified = false
+          state.gaveUp = false
+          state.pendingCause = null
+          state.chainCount = 0
+          state.resumeTimes = []
+          state.signals = []
+        }
         return
       }
 
@@ -795,7 +1026,10 @@ export function apply(ctx, rawConfig) {
         const message = data.message
         if (message && Array.isArray(message.content)) {
           const text = textOfContent(message.content)
-          if (text) state.lastAssistant = clip(text, MAX_LAST_ASSISTANT)
+          if (text) {
+            state.lastAssistant = clip(text, MAX_LAST_ASSISTANT)
+            pushSignal(state, { kind: 'assistant', text: clip(text, 4000), at: Date.now() })
+          }
         }
         return
       }
@@ -805,6 +1039,11 @@ export function apply(ctx, rawConfig) {
         const verdict = classifyTurnEnd(data.reason)
         if (verdict.kind === 'completed') {
           clearTimer(state)
+          if (state.gaveUp && state.blocker) {
+            // 已进入阻塞暂停：模型这轮的询问不算任务完成，继续等用户决定
+            persist(state, 'blocked')
+            return
+          }
           const goal = goalSnapshot(state)
           const pendingTodos = state.todos.some((todo) => todo && todo.status !== 'completed')
           if (goal && goal.phase === 'active') {
@@ -814,9 +1053,19 @@ export function apply(ctx, rawConfig) {
               persist(state, 'resumed')
             } else {
               // goal 还挂着，但自动续跑已被解除：这正是「已停止、无结果」的典型现场
+              const blocker = detectBlocker(state.signals)
+              if (blocker) {
+                blockAndAsk(state, blocker)
+                return
+              }
               markAbnormal(state, { kind: 'silent', label: 'goal 仍在进行，但自动续跑已解除', at: Date.now() })
             }
           } else if (pendingTodos || cfg.resumeSilentStops) {
+            const blocker = detectBlocker(state.signals)
+            if (blocker) {
+              blockAndAsk(state, blocker)
+              return
+            }
             if (cfg.resumeSilentStops) {
               markAbnormal(state, { kind: 'silent', label: '轮次正常结束但没有结果', at: Date.now() })
             } else {
@@ -827,6 +1076,8 @@ export function apply(ctx, rawConfig) {
             state.pendingCause = null
             state.chainCount = 0
             state.resumeTimes = []
+            state.blocker = null
+            state.blockerNotified = false
             persist(state, 'completed')
           }
           return
@@ -835,7 +1086,7 @@ export function apply(ctx, rawConfig) {
         if (verdict.abnormal && verdict.resumable) {
           const failure = verdict.failure || normalizeFailure(data.reason && data.reason.error)
           const fatal = isFatalFailure(failure)
-          markAbnormal(state, {
+          const cause = {
             kind: fatal ? 'fatal' : verdict.kind,
             label: verdict.label,
             message: verdict.message || failure.message,
@@ -843,7 +1094,19 @@ export function apply(ctx, rawConfig) {
             status: failure.status,
             failure,
             at: Date.now(),
-          })
+          }
+          if (fatal) {
+            state.pendingCause = state.pendingCause || cause
+            giveUp(state, 'fatal')
+            return
+          }
+          const blocker = detectBlocker(state.signals)
+          if (blocker) {
+            state.pendingCause = state.pendingCause || cause
+            blockAndAsk(state, blocker)
+            return
+          }
+          markAbnormal(state, cause)
           return
         }
 
@@ -929,7 +1192,8 @@ export function apply(ctx, rawConfig) {
     if (recon.lastAssistant) state.lastAssistant = recon.lastAssistant
   }
 
-  function captureTool(state, name, rawArguments) {    try {
+  function captureTool(state, name, rawArguments) {
+    try {
       const toolName = String(name || '')
       if (!rawArguments || typeof rawArguments !== 'string' || rawArguments.length > 200_000) return
       const args = JSON.parse(rawArguments)
@@ -949,6 +1213,17 @@ export function apply(ctx, rawConfig) {
       }
     } catch {
       /* 工具参数不是 JSON 就忽略 */
+    }
+  }
+
+  function textOfToolResult(data) {
+    try {
+      const message = data && data.message
+      if (!message) return ''
+      if (typeof message.content === 'string') return message.content.trim()
+      return textOfContent(message.content)
+    } catch {
+      return ''
     }
   }
 
@@ -978,8 +1253,11 @@ export function apply(ctx, rawConfig) {
               if (checkpoint) hydrate(state, checkpoint)
               clearTimer(state)
               state.gaveUp = false
+              state.blocker = null
+              state.blockerNotified = false
               state.chainCount = 0
               state.resumeTimes = []
+              state.signals = []
               state.pendingCause = checkpoint && checkpoint.cause
                 ? checkpoint.cause
                 : { kind: 'manual', label: '用户手动续跑', at: Date.now() }
@@ -1047,12 +1325,18 @@ export function apply(ctx, rawConfig) {
             if (state) {
               lines.push(`本轮链条：已自动续跑 ${state.chainCount}/${cfg.maxAutoResume} 次` + (state.gaveUp ? '（已放弃自动续跑）' : ''))
               if (state.pendingCause) lines.push('待续跑原因：' + (state.pendingCause.label || state.pendingCause.kind || '未知'))
+              if (state.blocker) lines.push('阻塞（已暂停，等待用户决定）：' + (state.blocker.label || state.blocker.kind || '未知'))
               if (state.lastReportFile) lines.push('中断档案：' + state.lastReportFile)
             }
             if (checkpoint) {
               lines.push('最近断点：' + formatClock(Date.parse(checkpoint.updatedAt || 0)) + ' · ' + (checkpoint.status || 'unknown'))
               const cause = checkpoint.cause || {}
               if (cause.label) lines.push('原因：' + cause.label + (cause.message ? ' · ' + clip(cause.message, 200) : ''))
+              if (checkpoint.blocker) {
+                lines.push('检测到的阻塞：' + (checkpoint.blocker.label || checkpoint.blocker.kind || '未知'))
+                if (checkpoint.blocker.detail) lines.push('阻塞明细：' + clip(checkpoint.blocker.detail, 200))
+                if (Array.isArray(checkpoint.blocker.options)) lines.push('可选下一步：' + checkpoint.blocker.options.join('；'))
+              }
               const objective = checkpoint.objective || {}
               if (objective.goal) lines.push('目标：' + clip(objective.goal, 300))
               else if (objective.user) lines.push('用户要求：' + clip(objective.user, 300))

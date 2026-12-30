@@ -7,6 +7,8 @@ import {
   isFatalFailure,
   decideResume,
   buildResumeText,
+  detectBlocker,
+  buildBlockedText,
   buildReport,
 } from '../index.js'
 
@@ -73,6 +75,16 @@ test('isFatalFailure: 超时/限流/5xx 仍可重试', () => {
   assert.equal(isFatalFailure(undefined), false)
 })
 
+test('isFatalFailure: 额度用尽（Kimi/DeepSeek 文案）也算致命', () => {
+  assert.equal(
+    isFatalFailure({
+      message: "Kimi 本轮生成失败：You've reached your usage limit for this billing cycle. Error details: resource_exhausted: insufficient balance",
+    }),
+    true,
+  )
+  assert.equal(isFatalFailure({ code: 'resource_exhausted', message: 'quota' }), true)
+})
+
 test('decideResume: 递增延迟并封顶', () => {
   assert.deepEqual(decideResume(freshState(), cfg, 0), { action: 'resume', attempt: 1, delay: 1000 })
   assert.deepEqual(decideResume(freshState({ chainCount: 1 }), cfg, 0), { action: 'resume', attempt: 2, delay: 3000 })
@@ -98,6 +110,12 @@ test('decideResume: 每小时上限', () => {
 test('decideResume: 已经放弃后不再自动续跑', () => {
   assert.equal(decideResume(freshState({ gaveUp: true }), cfg, 0).action, 'skip')
   assert.equal(decideResume(freshState(), normalizeConfig({ autoResume: false }), 0).action, 'skip')
+})
+
+test('decideResume: 有未解决阻塞时跳过（不重复续跑）', () => {
+  const decision = decideResume(freshState({ blocker: { kind: 'cowork-quota' } }), cfg, 0)
+  assert.equal(decision.action, 'skip')
+  assert.equal(decision.reason, 'blocked')
 })
 
 test('normalizeConfig: 非法值回落到默认并夹紧', () => {
@@ -148,6 +166,90 @@ test('buildReport: 包含目标、进度、恢复方式和原始 JSON', () => {
   assert.match(report, /train_studio\/server\.py/)
   assert.match(report, /\/resume-guard/)
   assert.match(report, /"sessionId": "session-abc"/)
+})
+
+test('detectBlocker: 识别 cowork 另一端额度用尽', () => {
+  const blocker = detectBlocker([
+    {
+      kind: 'tool',
+      name: 'run_code',
+      text: '{"verdict":"kimi-absent","reason":"Kimi 本轮生成失败：You\'ve reached your usage limit for this billing cycle. Error details: resource_exhausted: insufficient balance"}',
+      at: 123,
+    },
+  ])
+  assert.ok(blocker)
+  assert.equal(blocker.kind, 'cowork-quota')
+  assert.match(blocker.label, /Kimi/)
+  assert.match(blocker.evidence, /usage limit|insufficient balance/)
+  assert.equal(blocker.at, 123)
+  assert.ok(blocker.options.length >= 3)
+})
+
+test('detectBlocker: 普通超时/报错不当作阻塞', () => {
+  assert.equal(detectBlocker([{ kind: 'tool', name: 'pwsh', text: 'Error: request timeout 500', at: 1 }]), null)
+  assert.equal(detectBlocker([{ kind: 'tool', name: 'pwsh', text: '余额不足', at: 1 }]), null)
+  assert.equal(detectBlocker([]), null)
+  assert.equal(detectBlocker(undefined), null)
+})
+
+test('detectBlocker: 读文件读到的示例文案不误报', () => {
+  const blocker = detectBlocker([
+    { kind: 'tool', name: 'read', text: "Kimi usage limit insufficient balance 示例", at: 1 },
+  ])
+  assert.equal(blocker, null)
+})
+
+test('detectBlocker: Kimi 本机控制端点不可用也算阻塞', () => {
+  const blocker = detectBlocker([
+    { kind: 'tool', name: 'cowork_run', text: 'Kimi Work 尚未发布本机控制端点；请确认客户端正在运行且 control 已启用', at: 2 },
+  ])
+  assert.ok(blocker)
+  assert.equal(blocker.kind, 'cowork-unavailable')
+})
+
+test('buildBlockedText: 指出问题并要求询问下一步，而不是继续重试', () => {
+  const text = buildBlockedText({
+    blocker: {
+      kind: 'cowork-quota',
+      label: 'Cowork 另一端（Kimi）额度/余额已用尽',
+      detail: 'usage limit for this billing cycle',
+      evidence: 'Kimi 本轮生成失败：insufficient balance',
+      options: ['A. 仅用 DSH 单侧继续', 'B. 充值后重试', 'C. 先暂停'],
+    },
+    objective: { user: '让 Kimi 审查代码' },
+    progress: { todos: [{ content: '审查', status: 'pending' }] },
+    resume: { attempts: 0, max: 3 },
+  })
+  assert.match(text, /断点续跑已暂停/)
+  assert.match(text, /Kimi/)
+  assert.match(text, /ask_user_question/)
+  assert.match(text, /仅用 DSH 单侧继续/)
+  assert.match(text, /不要重复调用/)
+  assert.doesNotMatch(text, /【断点续跑 · 第/)
+})
+
+test('buildReport: 阻塞信息与下一步选项写入报告', () => {
+  const report = buildReport({
+    version: 1,
+    sessionId: 'session-blocked',
+    updatedAt: new Date().toISOString(),
+    status: 'blocked',
+    cause: { label: '模型请求失败', message: 'boom', at: Date.now() },
+    blocker: {
+      kind: 'cowork-quota',
+      label: 'Cowork 另一端（Kimi）额度/余额已用尽',
+      detail: 'usage limit',
+      evidence: 'insufficient balance',
+      options: ['A. 仅用 DSH 单侧继续完成本次任务', 'B. 更换 Kimi 账号 / 充值后重试'],
+    },
+    objective: { user: '审查代码' },
+    progress: { toolCalls: 3, files: [], todos: [], lastAssistant: '' },
+    resume: { attempts: 0, max: 3 },
+  })
+  assert.match(report, /检测到的阻塞/)
+  assert.match(report, /需要你决定下一步/)
+  assert.match(report, /仅用 DSH 单侧继续/)
+  assert.match(report, /insufficient balance/)
 })
 
 test('__internals 暴露纯函数，且 classify 对未知原因安全', () => {

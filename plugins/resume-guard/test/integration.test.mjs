@@ -354,3 +354,152 @@ test('插件在会话中途加载：从下一条事件起补挂状态并能续�
   assert.equal(h.followups.length, 1)
   assert.match(h.followups[0].content[0].text, /中途加载也要守护/)
 })
+
+const COWORK_QUOTA_TEXT =
+  'Cowork 运行报告：判定 kimi-absent（Kimi 缺席）。Kimi 本轮生成失败：You\'ve reached your usage limit for this billing cycle. Error details: resource_exhausted: insufficient balance'
+
+function feedWorkToolResult(h, text, callId = 'call-cowork-1', toolName = 'run_code') {
+  h.emit('session/event', h.session, {
+    type: 'tool/call',
+    data: { callId, name: toolName, arguments: JSON.stringify({ code: 'await tools.cowork_run({})' }) },
+  })
+  h.emit('session/event', h.session, {
+    type: 'tool/result',
+    data: {
+      turn: 1,
+      step: 1,
+      message: {
+        role: 'tool',
+        toolCallId: callId,
+        content: [{ type: 'text', text }],
+      },
+    },
+  })
+}
+
+test('cowork 另一端没额度：暂停续跑，指出问题并询问下一步', async () => {
+  const h = makeHarness()
+  h.emit('agent/created', { agent: h.agent, source: 'startup' })
+  h.emit('session/event', h.session, { type: 'user/message', data: h.userMessage('让 Kimi 审查这个项目') })
+  feedWorkToolResult(h, COWORK_QUOTA_TEXT)
+  h.feedTurnError()
+  await sleep(60)
+
+  assert.equal(h.followups.length, 1, '只发一条询问消息，不重复续跑')
+  const text = h.followups[0].content[0].text
+  assert.match(text, /断点续跑已暂停/)
+  assert.match(text, /Kimi/)
+  assert.match(text, /ask_user_question/)
+  assert.match(text, /不要重复调用/)
+  assert.doesNotMatch(text, /【断点续跑 · 第/)
+
+  const checkpoint = h.readCheckpoint()
+  assert.equal(checkpoint.status, 'blocked')
+  assert.equal(checkpoint.pending, false)
+  assert.equal(checkpoint.blocker.kind, 'cowork-quota')
+
+  const reportDir = path.join(h.cwd, '.dsh-guard')
+  const report = fs
+    .readdirSync(reportDir)
+    .filter((name) => name.endsWith('.md'))
+    .map((name) => fs.readFileSync(path.join(reportDir, name), 'utf8'))
+    .join('\n')
+  assert.match(report, /检测到的阻塞/)
+  assert.match(report, /需要你决定下一步/)
+  assert.match(report, /insufficient balance/)
+
+  // 再中断一次也不能重复续跑或重复追问
+  h.feedTurnError()
+  await sleep(60)
+  assert.equal(h.followups.length, 1)
+  assert.equal(h.readCheckpoint().status, 'blocked')
+})
+
+test('正常完成但剩待办且 cowork 另一端没额度：同样改为询问下一步', async () => {
+  const h = makeHarness()
+  h.emit('agent/created', { agent: h.agent, source: 'startup' })
+  h.emit('session/event', h.session, { type: 'user/message', data: h.userMessage('继续审查') })
+  h.emit('session/event', h.session, {
+    type: 'tool/call',
+    data: { callId: 'todo-1', name: 'todo_write', arguments: JSON.stringify({ todos: [{ content: '等 Kimi 审查', status: 'pending' }] }) },
+  })
+  feedWorkToolResult(h, COWORK_QUOTA_TEXT, 'call-cowork-2')
+  h.emit('session/event', h.session, { type: 'turn/end', data: { turn: 1, reason: { kind: 'completed' } } })
+  await sleep(60)
+
+  assert.equal(h.followups.length, 1)
+  assert.match(h.followups[0].content[0].text, /断点续跑已暂停/)
+  assert.equal(h.readCheckpoint().status, 'blocked')
+})
+
+test('用户回答 ask_user_question 后解除阻塞，之后可恢复正常续跑', async () => {
+  const h = makeHarness()
+  h.emit('agent/created', { agent: h.agent, source: 'startup' })
+  h.emit('session/event', h.session, { type: 'user/message', data: h.userMessage('审查代码') })
+  feedWorkToolResult(h, COWORK_QUOTA_TEXT)
+  h.feedTurnError()
+  await sleep(60)
+  assert.equal(h.followups.length, 1)
+
+  // 模型调用 ask_user_question，用户选择「仅用 DSH 单侧继续」
+  h.emit('session/event', h.session, {
+    type: 'tool/call',
+    data: { callId: 'ask-1', name: 'ask_user_question', arguments: JSON.stringify({ questions: [] }) },
+  })
+  h.emit('session/event', h.session, {
+    type: 'tool/result',
+    data: {
+      turn: 2,
+      step: 1,
+      message: {
+        role: 'tool',
+        toolCallId: 'ask-1',
+        content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'next', selected: ['仅用 DSH 单侧继续'] }] }) }],
+      },
+    },
+  })
+  h.feedTurnError()
+  await sleep(60)
+
+  assert.equal(h.followups.length, 2)
+  assert.match(h.followups[1].content[0].text, /【断点续跑 · 第 1\/3 次】/)
+  const checkpoint = h.readCheckpoint()
+  assert.equal(checkpoint.blocker, null)
+  assert.equal(checkpoint.status, 'resumed')
+})
+
+test('手动 /resume-guard 可以越过阻塞暂停，按用户要求继续', async () => {
+  const h = makeHarness()
+  h.emit('agent/created', { agent: h.agent, source: 'startup' })
+  h.emit('session/event', h.session, { type: 'user/message', data: h.userMessage('审查代码') })
+  feedWorkToolResult(h, COWORK_QUOTA_TEXT)
+  h.feedTurnError()
+  await sleep(60)
+  assert.equal(h.followups.length, 1)
+
+  const result = h.commands[0].handler({
+    agent: h.agent,
+    rawInput: '只用 DSH 单侧继续',
+    commandId: 'c1',
+    attachments: [],
+    signal: new AbortController().signal,
+  })
+  assert.equal(result.kind, 'success')
+  await sleep(380)
+  assert.equal(h.followups.length, 2)
+  assert.match(h.followups[1].content[0].text, /【断点续跑 · 第 1\/3 次】/)
+  assert.match(h.followups[1].content[0].text, /只用 DSH 单侧继续/)
+})
+
+test('普通读文件结果里出现示例文案不会误判为阻塞', async () => {
+  const h = makeHarness()
+  h.emit('agent/created', { agent: h.agent, source: 'startup' })
+  h.emit('session/event', h.session, { type: 'user/message', data: h.userMessage('改完这个插件') })
+  feedWorkToolResult(h, COWORK_QUOTA_TEXT, 'read-1', 'read')
+  h.feedTurnError()
+  await sleep(60)
+
+  assert.equal(h.followups.length, 1)
+  assert.match(h.followups[0].content[0].text, /【断点续跑 · 第 1\/3 次】/)
+  assert.equal(h.readCheckpoint().status, 'resumed')
+})

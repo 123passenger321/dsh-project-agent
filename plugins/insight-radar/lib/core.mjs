@@ -9,12 +9,23 @@
 import os from 'node:os'
 import path from 'node:path'
 
-export const VERSION = 3
+export const VERSION = 4
 export const APP_DIR = 'insight-radar'
 export const FINDING_CATEGORIES = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7']
 export const FINDING_TYPES = ['gap', 'risk', 'opportunity', 'reference', 'action']
 export const FINDING_TIERS = ['realtime', 'digest', 'inbox', 'dropped']
 export const FINDING_STATUSES = ['new', 'seen', 'adopted', 'dismissed']
+export const CONTENT_TYPES = ['paper', 'repo', 'dataset', 'news', 'internal']
+export const CONTENT_TYPE_LABELS = { paper: '论文文献', repo: '工具库', dataset: '数据集', news: '公开资讯', internal: '项目内部' }
+export const PROJECT_DIMENSIONS = ['model_choice', 'architecture', 'training', 'data', 'deployment']
+export const DIMENSION_LABELS = { model_choice: '模型选择', architecture: '模型结构', training: '训练方法', data: '数据策略', deployment: '端侧部署' }
+export const DIMENSION_GUIDES = [
+  { id: 'model_choice', label: '模型选择', question: '识别主干与关键点模型怎么选：继续 BiLSTM/CTC，还是换 Transformer/Mamba/图网络？关键点用 MediaPipe、RTMPose 还是 RTMW？', focus: '模型选型、横向对比与基准评测' },
+  { id: 'architecture', label: '模型结构', question: '网络结构怎么调：多流门控融合、时序主干、注意力/池化、CTC 输出头和深度宽度。', focus: '主干结构、融合方式、时序建模与输出头' },
+  { id: 'training', label: '训练方法', question: '训练策略怎么定：CTC/blank 惩罚/beam 解码、优化器与调度、数据增强、多数据集联合训练与词表统一。', focus: '损失函数、优化器、调度、增强与联合训练' },
+  { id: 'data', label: '数据策略', question: '数据与评测怎么配：CE-CSL / NationalCSL / 新增 CSL 连续句如何混合、去重、划分，词表如何统一，WER 口径如何对齐。', focus: '数据集组合、词表与标注、划分与评测口径' },
+  { id: 'deployment', label: '端侧部署', question: '便携眼镜端怎么落地：轻量化、量化、剪枝/蒸馏后的精度—延迟—内存取舍。', focus: '轻量化、量化、蒸馏、实时延迟与内存' },
+]
 export const DEFAULT_SETTINGS = {
   intervalSec: 45,
   webIntervalSec: 180,
@@ -126,12 +137,21 @@ export function normalizeFinding(raw) {
   const tier = FINDING_TIERS.indexOf(text(raw.tier, 20)) >= 0 ? text(raw.tier, 20) : 'inbox'
   const status = FINDING_STATUSES.indexOf(text(raw.status, 20)) >= 0 ? text(raw.status, 20) : 'new'
   const key = text(raw.key, 240) || idOf('finding:' + category + ':' + title)
+  const contentType = CONTENT_TYPES.indexOf(text(raw.contentType, 20)) >= 0 ? text(raw.contentType, 20) : classifyContentType(raw)
+  const givenDims = Array.isArray(raw.dimensions) ? Array.from(new Set(raw.dimensions.map(function (d) { return text(d, 30) }).filter(function (d) { return PROJECT_DIMENSIONS.indexOf(d) >= 0 }))).slice(0, 3) : []
+  let dimensions = givenDims
+  if (!dimensions.length) dimensions = inferDimensions(findingTextOf(raw))
+  if (!dimensions.length) dimensions = fallbackDimensions(contentType)
+  const macro = typeof raw.macro === 'boolean' ? raw.macro && contentType !== 'internal' : (dimensions.length > 0 && contentType !== 'internal')
   const at = nowIso()
   return {
     id: text(raw.id, 60) || idOf('finding:' + key),
     key: key,
     category: category,
     type: type,
+    contentType: contentType,
+    dimensions: dimensions,
+    macro: macro,
     title: title,
     summary: text(raw.summary, 1600),
     intro: text(raw.intro, 900),
@@ -423,7 +443,7 @@ const GENERIC_TOPICS = new Set([
 ])
 
 const DOMAIN_TERMS = [
-  '手语双向交流','手语识别','手语翻译','手语眼镜','手语系统','手语数据集','手语视频','手语',
+  '手语双向交流','智能手语','手语识别','手语翻译','手语眼镜','手语系统','手语数据集','手语视频','手语',
   '训练平台','训练监控','训练历史','训练集','训练','数据集','数据增强','关键点','姿态识别','姿态','视频解码','视频',
   '帧','标注','词表','连续句','孤立词','字符错误率','准确率','推理','部署','实时','摄像头','模型','识别',
   'GlassTrain','MediaPipe','PyTorch','CTC','WER','CE-CSL','NationalCSL','新增CSL','新闻联播',
@@ -454,8 +474,8 @@ const MODEL_TERMS = [
 export const PROJECT_QUERIES = [
   { query: 'RTMPose 姿态估计 最新', topic: '姿态估计' },
   { query: 'MediaPipe 手部关键点 最新', topic: '视觉识别模型' },
-  { query: 'NLP 大模型 最新 发布', topic: 'NLP 模型' },
-  { query: '手语识别 视觉模型 最新', topic: '手语识别' },
+  { query: '手语识别 翻译 模型 最新', topic: '手语识别' },
+  { query: '手势识别 骨架 关键点 最新', topic: '视觉识别模型' },
 ]
 
 export function isProjectRelevant(value) {
@@ -482,8 +502,168 @@ export function sourceFromUrl(value) {
   const url = String(value || '')
   if (/github\.com\/[^/\s]+\/[^/\s]+\/releases|api\.github\.com\/repos\/[^/\s]+\/[^/\s]+\/releases/i.test(url)) return 'github'
   if (/arxiv\.org\/(?:abs|pdf)\//i.test(url)) return 'arxiv'
+  if (/huggingface\.co\/papers\//i.test(url)) return 'hf'
   if (/openalex\.org/i.test(url)) return 'openalex'
   return 'web'
+}
+
+const DIMENSION_RULES = {
+  model_choice: [
+    /model selection|model choice|choose (?:a |the )?model|which model|选型|选哪个|换模型|替代方案|模型选择/i,
+    /compar(?:e|ison|ing)|versus|\bvs\.?\b|survey|综述|横评/i,
+    /benchmark(?:ing)?\s+(?:of|models|detection|recognition)|benchmarking/i,
+    /\b(?:rtmpose|rtmw|mediapipe|mmpose|openpose|hrnet|vitpose|yolo(?:v\d+)?|blazepose|wilor|movenet)\b|姿态估计模型|关键点模型/i,
+    /backbone|主干|foundation model|预训练模型|pretrained|模型规模|scaling law/i,
+  ],
+  architecture: [
+    /transformer|attention|注意力|self-attention|自注意力/i,
+    /architecture|网络结构|模型结构|encoder|decoder|编码器|解码器|hidden layer|隐藏层|\blayers?\b/i,
+    /\blstm\b|\bgru\b|\brnn\b|\btcn\b|temporal convolution|时序卷积|mamba|state.?space|状态空间|graph convolution|图卷积|\bgnn\b|\bgcn\b|spiking|脉冲/i,
+    /fusion|融合|gated|门控|pooling|池化|keyframe|关键帧|tokenizer|tokenization|\bembedding\b|表示学习|representation learning/i,
+  ],
+  training: [
+    /\bctc\b|connectionist temporal|loss|损失|optimizer|优化器|\bmuon\b|\badam\b|\bsgd\b|learning rate|学习率|scheduler|调度|warmup|weight decay|权重衰减/i,
+    /fine.?tun|微调|pretrain|预训练|distill|蒸馏|augment|增强|regulariz|正则|dropout|curriculum|课程学习|self-supervised|自监督|semi-supervised|半监督|few-shot|少样本|zero-shot|meta-learning|元学习|joint training|联合训练|multi.?dataset|多数据集|blank penalty|beam search|解码/i,
+  ],
+  data: [
+    /dataset|数据集|corpus|语料|annotation|标注|labeling|vocab|词表|\bgloss\b|signer|手语者|split|划分|dedup|去重|data quality|数据质量|清洗|采样|sampling|frame rate|帧率|keypoint cache|关键点缓存/i,
+    /benchmark|评测|评价指标|protocol|\bwer\b|\bcer\b|准确率/i,
+  ],
+  deployment: [
+    /edge|端侧|on-device|on device|embedded|嵌入式|mobile|移动端|眼镜|glasses|wearable|可穿戴|deploy|部署|jetson|tensorrt|\bonnx\b|openvino|\bnpu\b|移动设备/i,
+    /lightweight|轻量|efficient|高效|efficiency|效率|quantiz|量化|prun|剪枝|compression|压缩|distill|蒸馏|real.?time|实时|streaming|流式|latency|延迟|throughput|吞吐|memory|显存|内存|功耗|flops|inference speed|推理加速|accelerat/i,
+  ],
+}
+
+const DIMENSION_WHY = {
+  model_choice: '属于模型选型层面的取舍，决定精度上限和后续训练/部署成本，不是单点小修。',
+  architecture: '属于模型结构层面的设计，关系到手语关键点序列怎么融合、建模和输出。',
+  training: '属于训练方法层面的调整，关系到收敛速度、WER 和跨数据集泛化。',
+  data: '属于数据策略层面，关系到词表、划分和评测口径能否横向比较。',
+  deployment: '属于端侧部署层面，关系到便携设备上的精度—延迟—内存取舍。',
+}
+
+const DIMENSION_ACTION = {
+  model_choice: '全局建议：列入模型选型对比——把候选方案与当前「关键点 + 时序主干 + CTC」按 WER、参数量、推理延迟三项对照，再决定是否更换。',
+  architecture: '全局建议：先评估结构可迁移性——看它的时序/融合/注意力模块能否接进现有「关键点 → 融合 → LSTM/CTC」链路，做一组小消融验证增益。',
+  training: '全局建议：做一次训练策略对照——固定数据与结构，只改损失/优化器/增强，用验证集 WER 判断是否采用。',
+  data: '全局建议：先对齐数据口径——核对词表、帧率、标注和划分方式，再决定是否并入 CE-CSL / NationalCSL / 新增 CSL 连续句的联合训练。',
+  deployment: '全局建议：评估端侧取舍——量化/剪枝/蒸馏后的 WER 变化要和延迟、内存一起看，先在便携设备链路跑通实时推理。',
+}
+
+const DIMENSION_BRIDGE = {
+  model_choice: '看它对比或推荐的模型，能不能作为关键点或识别主干的候选',
+  architecture: '看它的结构设计能否接进现有「关键点 → 融合 → 时序主干 → CTC」链路',
+  training: '看它的训练策略能否在现有训练平台上直接做对照实验',
+  data: '看它的数据、词表与评测口径能否和现有 CSL 数据对齐',
+  deployment: '看它的轻量化/实时性设计能否落到便携端',
+}
+
+const TITLE_SIGN_RE = /\bsign languages?\b|手语|sign (?:recognition|translation|production|spotting|segmentation|language recognition)|isolated sign|continuous sign|\b(?:asl|bsl|csl|isl|psl)\b|deaf signer/i
+const TITLE_POSE_RE = /hand pose|hand keypoint|hand gesture|hand reconstruction|hand shape|hand skeleton|hand motion|hand tracking|gesture recognition|gesture|human pose|pose estimation|pose-heatmap|skeletal|skeleton|keypoint|rtmpose|rtmw|mediapipe|mmpose|openpose|hrnet|vitpose|wilor|手部|手势|关键点|姿态估计/i
+const TECH_ANCHOR_RE = /model|learning|neural|network|recognition|translation|production|spotting|segmentation|detection|estimation|classification|dataset|benchmark|corpus|review|survey|transformer|lstm|mamba|ctc|keypoint|pose|gesture|skeleton|vision|video|image|algorithm|人工智能|模型|识别|翻译|数据集|算法/i
+const DISCIPLINE_NOISE_RE = /phonolog|morpholog|syntax|linguistic|sociolinguistic|spell-out|proficiency|family communication|deaf adults|psycholog/i
+
+export function inferDimensions(value) {
+  const raw = String(value || '')
+  if (!raw.trim()) return []
+  const scored = []
+  for (const guide of DIMENSION_GUIDES) {
+    const rules = DIMENSION_RULES[guide.id] || []
+    let hits = 0
+    for (const rule of rules) {
+      const flags = rule.flags.indexOf('g') >= 0 ? rule.flags : rule.flags + 'g'
+      const matches = raw.match(new RegExp(rule.source, flags))
+      if (matches) hits += matches.length
+    }
+    if (hits > 0) scored.push({ id: guide.id, hits: hits })
+  }
+  scored.sort(function (a, b) { return b.hits - a.hits })
+  return scored.slice(0, 3).map(function (item) { return item.id })
+}
+
+export function classifyContentType(input) {
+  const raw = input && typeof input === 'object' ? input : {}
+  const source = String(raw.source || '').toLowerCase()
+  const url = String(raw.url || '')
+  const key = String(raw.key || '')
+  const category = String(raw.category || '')
+  if (key.indexOf('training:') === 0 || category === 'C7' || /^[a-z]:[\\/]/i.test(source) || source === '训练历史') return 'internal'
+  if (source === 'github' || /github\.com\/[^/\s]+\/[^/\s]+/i.test(url) || category === 'C3') return 'repo'
+  const text = [raw.title, raw.summary || raw.snippet, raw.intro].filter(Boolean).join(' ')
+  const academic = source === 'arxiv' || source === 'hf' || source === 'openalex' || /arxiv\.org|huggingface\.co\/papers|openalex\.org/i.test(url)
+  if (academic) return /dataset|benchmark|corpus|数据集|评测基准|词表/i.test(text) ? 'dataset' : 'paper'
+  if (category === 'C2') return 'dataset'
+  if (category === 'C4' || category === 'C5' || category === 'C6') return /dataset|数据集/i.test(text) ? 'dataset' : 'news'
+  return 'news'
+}
+
+function fallbackDimensions(contentType) {
+  if (contentType === 'paper') return ['architecture']
+  if (contentType === 'repo') return ['deployment']
+  if (contentType === 'dataset') return ['data']
+  if (contentType === 'internal') return ['training']
+  return []
+}
+
+function findingTextOf(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}
+  const concepts = Array.isArray(r.concepts) ? r.concepts.map(function (c) { return c && c.term ? c.term : '' }).join(' ') : ''
+  return [r.title, r.summary, r.intro, r.viewpoint, r.why, r.action, concepts].filter(Boolean).join(' ')
+}
+
+export function classifyFinding(finding) {
+  if (!finding || typeof finding !== 'object') return finding
+  const contentType = CONTENT_TYPES.indexOf(finding.contentType) >= 0 ? finding.contentType : classifyContentType(finding)
+  let dimensions = Array.isArray(finding.dimensions)
+    ? finding.dimensions.filter(function (d) { return PROJECT_DIMENSIONS.indexOf(d) >= 0 })
+    : []
+  if (!dimensions.length) dimensions = inferDimensions(findingTextOf(finding))
+  if (!dimensions.length) dimensions = fallbackDimensions(contentType)
+  finding.contentType = contentType
+  finding.dimensions = Array.from(new Set(dimensions)).slice(0, 3)
+  finding.macro = finding.dimensions.length > 0 && contentType !== 'internal'
+  return finding
+}
+
+export function isBigPictureRelevant(item) {
+  if (!item || !item.url) return false
+  const text = String(item.title || '') + ' ' + String(item.snippet || '')
+  if (!text.trim()) return false
+  if (JUNK_TITLE_RE.test(text) || isJunkUrl(item.url)) return false
+  if (PROJECT_NEGATIVE.some(function (word) { return text.indexOf(word) >= 0 })) return false
+  if (STALE_CONTENT_RE.test(text)) return false
+  const source = String(item.source || sourceFromUrl(item.url))
+  if (source === 'github') return /mediapipe|mmpose|rtmpose|rtmw|sign|手语|pose|keypoint|gesture|skeleton/i.test(text)
+  const title = cleanRawTitle(item.title)
+  if (!title || DISCIPLINE_NOISE_RE.test(title)) return false
+  if (TITLE_POSE_RE.test(title)) return true
+  if (TITLE_SIGN_RE.test(title)) return TECH_ANCHOR_RE.test(text)
+  return false
+}
+
+export function buildBigPicture(findings) {
+  const list = Array.isArray(findings) ? findings : []
+  return DIMENSION_GUIDES.map(function (guide) {
+    const items = list.filter(function (f) {
+      return f && f.status !== 'dismissed' && f.macro === true && Array.isArray(f.dimensions) && f.dimensions.indexOf(guide.id) >= 0
+    }).sort(function (a, b) {
+      const sa = Number(a.score) || 0
+      const sb = Number(b.score) || 0
+      if (sb !== sa) return sb - sa
+      return (Date.parse(b.lastSeenAt || b.updatedAt || '') || 0) - (Date.parse(a.lastSeenAt || a.updatedAt || '') || 0)
+    })
+    return {
+      id: guide.id,
+      label: guide.label,
+      question: guide.question,
+      focus: guide.focus,
+      count: items.length,
+      items: items.slice(0, 3).map(function (f) {
+        return { id: f.id, title: f.title, contentType: f.contentType, score: f.score, action: f.action, url: f.url }
+      }),
+    }
+  })
 }
 
 export function isFreshPublished(value, now, maxAgeDays) {
@@ -1360,26 +1540,55 @@ function conceptsFor(text, labels, hints) {
   return out
 }
 
-function paperIntro(text, labels, hints) {
-  const labelText = labels.length ? labels.join(' / ') : '项目相关'
+function cleanRawTitle(value) {
+  return String(value || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^(arXiv\s*新论文|HF\s*每日论文|OpenAlex\s*新论文|GitHub\s*最新发布|GitHub)\s*[:：]\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140)
+}
+
+function rawAbstract(value) {
+  return String(value || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/^摘要\s*[:：]\s*/, '')
+    .replace(/[（(]\s*来源\s*[:：][^）)]*[）)]\s*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function excerptOf(value, max) {
+  const raw = String(value || '').replace(/\s+/g, ' ').trim()
+  if (raw.length <= max) return raw
+  const cut = raw.slice(0, max)
+  const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('。'), cut.lastIndexOf('; '), cut.lastIndexOf('；'))
+  return (stop > max * 0.45 ? cut.slice(0, stop + 1) : cut) + '…'
+}
+
+const REPO_DISPLAY_NAMES = { mediapipe: 'MediaPipe', mmpose: 'MMPose', transformers: 'Transformers', rtmpose: 'RTMPose', ultralytics: 'Ultralytics', pytorch: 'PyTorch' }
+
+function repoNameOf(rawTitle, url) {
+  const fromUrl = String(url || '').match(/github\.com\/([^/\s]+)\/([^/?#\s]+)/i)
+  if (fromUrl) {
+    const key = fromUrl[2].toLowerCase().replace(/\.git$/, '')
+    return REPO_DISPLAY_NAMES[key] || fromUrl[2]
+  }
+  const fromTitle = String(rawTitle || '').match(/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)/)
+  if (fromTitle) {
+    const key = fromTitle[1].split('/').pop().toLowerCase()
+    return REPO_DISPLAY_NAMES[key] || fromTitle[1]
+  }
+  return ''
+}
+
+function paperIntro(labels, hints, contentType, dimensions) {
+  const dim = dimensions[0] || 'architecture'
+  const dimLabel = DIMENSION_LABELS[dim] || '模型结构'
+  const labelText = labels.length ? labels.join(' / ') : '手语/姿态相关'
   const focus = hints.length ? hints.slice(0, 2).join('、') : labelText
-  const kind = /benchmark|evaluation|评测/i.test(text)
-    ? '评测/基准'
-    : /dataset|数据集/i.test(text)
-      ? '数据集'
-      : /framework|method|approach/i.test(text)
-        ? '方法/框架'
-        : /analysis|study|limitations/i.test(text)
-          ? '分析/综述'
-          : '研究'
-  const worth = /手语|姿态|关键点|视觉|手势/i.test(labelText)
-    ? '能不能把其中的特征、切分或轻量化思路迁到连续手语链路'
-    : /数据集|评测/i.test(labelText)
-      ? '它的数据或评测口径能否和现有 CSL 数据对齐'
-      : /大语言模型|多模态|注意力模型/i.test(labelText)
-        ? '它能否用于手语文本纠错、翻译或数据增强'
-        : '它是否提供了可复用的方法、数据或评测口径'
-  return '这篇论文是「' + labelText + '」方向的' + kind + '，重点是「' + focus + '」。值得关注的是：' + worth + '。先判断能不能复现或接入，再决定是否做小样本实验。'
+  const kind = contentType === 'dataset' ? '数据集/评测' : '研究'
+  return '属于「' + labelText + '」方向的' + kind + '，重点是「' + focus + '」；放到项目大局里是「' + dimLabel + '」层面的参考：' + (DIMENSION_BRIDGE[dim] || DIMENSION_BRIDGE.architecture) + '。'
 }
 
 const PAPER_CORE_RULES = [
@@ -1407,44 +1616,11 @@ function paperViewpoint(rawTitle, rawSnippet, labels, hints) {
   for (const rule of PAPER_CORE_RULES) {
     if (rule[0].test(raw)) return rule[1]
   }
-  const text = raw.toLowerCase()
+  const abstract = rawAbstract(rawSnippet)
+  if (abstract && abstract.length >= 40) return '原文摘要：' + excerptOf(abstract, 280)
   const labelText = labels && labels.length ? labels.join(' / ') : '项目相关'
   const focus = hints && hints.length ? hints.slice(0, 2).join('、') : labelText
-  const problem = /long-horizon|long horizon|long sequence|long-context|深层\/长序列/.test(text + ' ' + focus)
-    ? '长序列或长程任务中信息难保持、计算成本高'
-    : /efficient|lightweight|quantiz|轻量化|量化/.test(text + ' ' + focus)
-      ? '在有限算力或端侧条件下保持效果'
-      : /multimodal|多模态/.test(text + ' ' + labelText)
-        ? '多模态输入之间的对齐与融合'
-        : /agent|智能体/.test(text + ' ' + labelText)
-          ? '智能体在长任务中的规划、记忆和行动'
-          : /sign language|手语/.test(text + ' ' + labelText)
-            ? '连续手语的切分、对齐和实时识别'
-            : /dataset|benchmark|数据集|评测/.test(text + ' ' + labelText)
-              ? '缺少统一、可复现的数据和评测口径'
-              : /medical|医疗/.test(text + ' ' + labelText)
-                ? '医疗场景下模型结果的可验证性和安全性'
-                : '现有方法在效果、成本或可复现性上的取舍'
-  const method = /recurloop|recurrent|depth|深层\/长序列/.test(text + ' ' + focus)
-    ? '在深度或序列维度复用计算和表示'
-    : /boundary|连续句切分/.test(text + ' ' + focus)
-      ? '显式建模连续句边界'
-      : /quantiz|量化/.test(text + ' ' + focus)
-        ? '用量化或小模型降低推理成本'
-        : /benchmark|评测/.test(text + ' ' + focus)
-          ? '构建统一的评测基准'
-          : /dataset|数据集/.test(text + ' ' + focus)
-            ? '构建或整理数据集'
-            : /framework|method|approach/.test(text)
-              ? '提出一套框架或流程'
-              : /agent|智能体/.test(text + ' ' + labelText)
-                ? '用智能体完成多步决策'
-                : /transformer|attention|注意力/.test(text + ' ' + labelText)
-                  ? '基于注意力架构改进表示'
-                  : '提出一种针对该问题的方法'
-  const numbers = Array.from(new Set((String(rawSnippet || '').match(/\d+(?:\.\d+)?\s*%/g) || []).slice(0, 3)))
-  const result = numbers.length ? '摘要中提到的关键数字有 ' + numbers.join('、') + '，具体结论需要点原文核对。' : ''
-  return '论文关注「' + focus + '」。要解决的问题是：' + problem + '；做法上，' + method + '。' + result
+  return '这条内容聚焦「' + focus + '」；具体做法和结论需要点开原文核对。'
 }
 
 const PAPER_VIEWPOINT_BY_URL = {
@@ -1466,79 +1642,74 @@ function webViewpoint(rawTitle, rawSnippet) {
 }
 
 export function buildWebNarrative(item) {
-  const source = String(item && item.source ? item.source : 'web')
+  const source = String(item && item.source ? item.source : sourceFromUrl(item && item.url))
   const topic = cleanTopic(item && item.topic ? item.topic : '')
   const rawTitle = String(item && item.title ? item.title : '')
   const rawSnippet = String(item && item.snippet ? item.snippet : '')
-  const labels = autoLabels(rawTitle + ' ' + rawSnippet)
+  const titleText = cleanRawTitle(rawTitle)
+  const abstract = rawAbstract(rawSnippet)
+  const contentText = titleText + ' ' + abstract
+  const contentType = classifyContentType({ source: source, url: item && item.url, title: rawTitle, summary: rawSnippet })
+  let dimensions = inferDimensions(contentText)
+  if (!dimensions.length) dimensions = fallbackDimensions(contentType)
+  const primary = dimensions[0] || 'architecture'
+  const dimLabel = DIMENSION_LABELS[primary] || '模型结构'
+  const labels = autoLabels(contentText)
   const labelText = labels.length ? labels.join(' / ') : (topic || '项目相关')
   if (source === 'github') {
     const version = (rawTitle.match(/v?\d+(?:\.\d+){1,3}/) || [])[0] || ''
-    const title = '工具库新版本：' + (topic || labels[0] || '代码仓库') + (version ? ' ' + version : '')
+    const repo = repoNameOf(rawTitle, item && item.url)
+    const title = '工具库新版本：' + (repo || topic || '代码仓库') + (version ? ' ' + version : '')
     return {
       title: title,
-      summary: '代码仓库发布了新版本，主要影响「' + (topic || labels[0] || '项目') + '」相关的依赖、接口或性能。',
-      intro: '这是代码仓库的一次版本更新，涉及「' + (topic || labels[0] || '项目') + '」相关依赖和接口；先看版本说明与兼容性，再决定是否升级。',
+      contentType: contentType,
+      dimensions: dimensions,
+      macro: true,
+      summary: '代码仓库发布了新版本，属于「' + dimLabel + '」层面的依赖更新；先看版本说明和兼容性，再决定是否升级。',
+      intro: '这是 ' + (repo || '代码仓库') + ' 的一次版本更新，涉及「' + (topic || labels[0] || '项目') + '」相关依赖和接口；放到项目大局里看是「' + dimLabel + '」层面的选择。',
       concepts: [conceptOf('版本升级', '新版本可能带来接口变化、依赖冲突或性能变化。'), conceptOf('兼容性', '现有采集/推理链路是否能不改代码直接升级。')],
-      why: '',
+      why: DIMENSION_WHY[primary] || '',
       action: '可以怎么用：先看版本说明里的破坏性变更；在隔离环境升级，跑一次采集/推理回归（关键点输出、延迟、显存）。',
     }
   }
   if (source === 'arxiv' || source === 'hf' || source === 'openalex') {
-    const hints = autoHints(rawTitle + ' ' + rawSnippet)
+    const hints = autoHints(contentText)
     const focus = hints.length ? hints.slice(0, 2).join('、') : labelText
-    const title = '论文观察：' + (labels.length ? labels.slice(0, 2).join(' + ') : (topic || '项目相关')) + (hints.length ? '（' + hints.slice(0, 2).join(' · ') + '）' : '')
+    const title = titleText || ('论文观察：' + labelText)
     const summary = '研究方向：' + labelText + '；重点：' + focus + '。'
-    const intro = paperIntro(rawTitle + ' ' + rawSnippet, labels, hints)
+    const intro = paperIntro(labels, hints, contentType, dimensions)
     const viewpoint = paperViewpoint(rawTitle, rawSnippet, labels, hints)
-    const concepts = conceptsFor(rawTitle + ' ' + rawSnippet, labels, hints)
-    const visionLike = /手语|姿态|关键点|视觉|手势/.test(labelText)
-    const languageLike = /大语言模型|多模态|注意力模型|文本|语言/.test(labelText)
-    const dataLike = /数据集|评测|指令数据|数据\/标注/.test(focus)
-    const action = /量化/.test(focus)
-      ? '初步方向：评估量化后的错误率和延迟；先在端侧跑通一条完整链路。'
-      : /在线\/实时|轻量化/.test(focus)
-        ? '初步方向：优先看推理延迟和显存；用一段真实采集视频做在线测试，对比切分稳定性和延迟。'
-        : /连续句切分/.test(focus)
-          ? '初步方向：检查连续句边界切分；用现有 CSL 连续句做小样本对比，关注错误率和端侧延迟。'
-          : /医疗可靠性/.test(focus)
-            ? '初步方向：先看错误检测和可解释性；只把可验证的校验思路迁到手语术语/翻译。'
-            : /历史文本/.test(focus)
-              ? '初步方向：先看错误类型和引用可靠性；只把可验证的校验思路迁到手语术语/翻译。'
-              : /测试维护/.test(focus)
-                ? '初步方向：先确认它解决的是测试/维护成本还是模型效果；只把可迁移的流程接入手语数据管线。'
-                : /长程决策|智能体|世界模型/.test(focus)
-                  ? '初步方向：看长程决策和多模态状态表示；先做概念验证，不直接上生产。'
-                  : dataLike
-                    ? '初步方向：先确认许可证、标注规范和数据规模，再与 CE-CSL/NationalCSL 的类别和帧率对齐。'
-                    : languageLike
-                      ? '初步方向：评估模型大小和输入形式，判断能否用于手语文本纠错、翻译或数据增强，重点看端侧延迟和显存。'
-                      : visionLike
-                        ? '初步方向：先看是否公开代码/数据；用现有手语数据做一次小样本对比，重点看关键点稳定性、错误率和推理延迟。'
-                        : '初步方向：先看摘要、代码和实验设置，只保留可复现、能落到手语任务的部分。'
+    const concepts = conceptsFor(contentText, labels, hints)
     return {
       title: title,
+      contentType: contentType,
+      dimensions: dimensions,
+      macro: true,
       summary: summary,
       intro: intro,
       viewpoint: viewpoint,
       concepts: concepts,
-      why: '',
-      action: action,
+      why: DIMENSION_WHY[primary] || '',
+      action: DIMENSION_ACTION[primary] || DIMENSION_ACTION.architecture,
     }
   }
   const hasChinese = /[\u4e00-\u9fa5]/.test(rawTitle)
-  const title = hasChinese ? rawTitle : '项目相关动态：' + (labels.slice(0, 2).join(' + ') || topic || '项目')
+  const title = hasChinese ? rawTitle : (titleText || '项目相关动态：' + (labels.slice(0, 2).join(' + ') || topic || '项目'))
   const summary = hasChinese && /[\u4e00-\u9fa5]/.test(rawSnippet)
     ? '这条公开信息与「' + (topic || labels[0] || '项目') + '」相关，值得先核对来源和时效。'
     : '这条公开信息与「' + (topic || labels[0] || '项目') + '」相关。'
+  const hasDims = dimensions.length > 0
   return {
     title: title,
+    contentType: contentType,
+    dimensions: dimensions,
+    macro: hasDims,
     summary: summary,
     intro: '这条信息来自公开网页，主题是「' + (topic || labels[0] || '项目') + '」；先核对来源和日期，再判断是否值得跟进。',
     viewpoint: webViewpoint(rawTitle, rawSnippet),
-    concepts: conceptsFor(rawTitle + ' ' + rawSnippet, labels, []),
-    why: '',
-    action: '可以怎么用：打开原文核对来源与日期；能落到手语任务的再入库，不确定的先只入库不打扰。',
+    concepts: conceptsFor(contentText, labels, []),
+    why: hasDims ? (DIMENSION_WHY[primary] || '') : '',
+    action: hasDims ? (DIMENSION_ACTION[primary] || '') : '可以怎么用：打开原文核对来源与日期；能落到手语任务的再入库，不确定的先只入库不打扰。',
   }
 }
 
@@ -1619,6 +1790,9 @@ export function localizeAutoFinding(finding, sourceItem) {
         { term: '空白帧占比', explain: 'CTC 输出中空白标签的比例，过高可能说明模型塌缩。' },
       ]
     }
+    finding.contentType = 'internal'
+    finding.dimensions = ['training']
+    finding.macro = false
     return finding
   }
   if (key.indexOf('web:') !== 0) return finding
@@ -1644,30 +1818,38 @@ export function localizeAutoFinding(finding, sourceItem) {
   finding.concepts = narrative.concepts || []
   finding.why = narrative.why || ''
   finding.action = narrative.action
+  if (CONTENT_TYPES.indexOf(narrative.contentType) >= 0) finding.contentType = narrative.contentType
+  if (Array.isArray(narrative.dimensions)) finding.dimensions = narrative.dimensions.slice()
+  finding.macro = narrative.macro === true
   finding.localized = true
   return finding
 }
 
 export function findingFromWebItem(item, options) {
   if (!item || !item.url) return null
+  if (!isBigPictureRelevant(item)) return null
   const source = String(item.source || sourceFromUrl(item.url))
   const topic = cleanTopic(item.topic)
   const text = String(item.title || '') + ' ' + String(item.snippet || '')
   const risk = item.risk === true || riskHits(text).length > 0
-  const category = source === 'github' ? 'C3' : 'C1'
+  const narrative = buildWebNarrative(item)
+  const contentType = narrative.contentType
+  const category = contentType === 'repo' ? 'C3' : contentType === 'dataset' ? 'C2' : 'C1'
   const type = risk ? 'risk' : 'opportunity'
   const confidence = SOURCE_CONFIDENCE[source] || 55
-  const relevance = isProjectRelevant(text) ? 86 : 30
-  const actionability = item.url && item.title ? (source === 'github' ? 84 : 72) : 30
+  const relevance = isProjectRelevant(text) ? 88 : 70
+  const actionability = item.url && item.title ? (source === 'github' ? 84 : 80) : 30
   const timeliness = timelinessOf(item.publishedAt)
   const novelty = 82
   const penalty = /广告|优惠|抽奖|课程|报名|加微信|扫码/i.test(text) ? 20 : 0
   const scored = scoreFinding({ relevance: relevance, actionability: actionability, timeliness: timeliness, confidence: confidence, novelty: novelty, penalty: penalty })
-  const narrative = buildWebNarrative(item)
   return normalizeFinding({
     key: 'web:' + item.url,
     category: category,
     type: type,
+    contentType: contentType,
+    dimensions: narrative.dimensions,
+    macro: narrative.macro,
     title: narrative.title,
     summary: narrative.summary,
     intro: narrative.intro || '',
@@ -1712,6 +1894,9 @@ export function mergeFindings(session, findings, maxFindings = DEFAULT_SETTINGS.
       if (finding.action) existing.action = finding.action
       if (finding.source) existing.source = finding.source
       if (finding.url) existing.url = finding.url
+      if (CONTENT_TYPES.indexOf(finding.contentType) >= 0) existing.contentType = finding.contentType
+      if (Array.isArray(finding.dimensions) && finding.dimensions.length) existing.dimensions = finding.dimensions.slice()
+      if (typeof finding.macro === 'boolean') existing.macro = finding.macro
       if (finding.mergedFrom.length) existing.mergedFrom = Array.from(new Set(existing.mergedFrom.concat(finding.mergedFrom))).slice(0, 8)
       if (finding.gateReasons.length) existing.gateReasons = Array.from(new Set(existing.gateReasons.concat(finding.gateReasons))).slice(0, 8)
       existing.localized = true
@@ -1798,8 +1983,8 @@ const ACADEMIC_TOPIC_PATTERNS = {
     need: /(pose|keypoint|skeleton|姿态|关键点)/i,
   },
   '视觉识别模型': {
-    context: /(sign language|hand|pose|gesture|vision|image|detection|segmentation|手语|手部|视觉)/i,
-    need: /(model|learning|neural|recognition|detection|estimation|transformer|cnn|mediapipe|rtmpose|模型|识别|估计)/i,
+    context: /(sign language|hand|pose|gesture|vision|image|detection|segmentation|skeleton|keypoint|手语|手部|视觉|关键点)/i,
+    need: /(model|learning|neural|recognition|detection|estimation|reconstruction|generation|synthesis|benchmark|dataset|transformer|cnn|mediapipe|rtmpose|模型|识别|估计)/i,
   },
   'NLP 模型': {
     context: /(language model|llm|nlp|natural language|transformer|bert|gpt|语言模型|大模型|自然语言)/i,
@@ -1998,7 +2183,8 @@ export function sanitizeSession(session, settings) {
     item.source = itemSource
     const ageLimit = ageLimitForSource(itemSource, settings, maxAgeDays)
     if (!isFreshPublished(item.publishedAt, current, ageLimit)) return false
-    return !JUNK_TITLE_RE.test(text)
+    if (JUNK_TITLE_RE.test(text)) return false
+    return isBigPictureRelevant(item)
   })
   const alerts = Array.isArray(session.alerts) ? session.alerts : []
   session.alerts = alerts.filter(function (alert) {
@@ -2014,21 +2200,30 @@ export function sanitizeSession(session, settings) {
   })
   const findings = Array.isArray(session.findings) ? session.findings : []
   const webByUrl = new Map(session.web.map(function (item) { return [item.url, item] }))
-  session.findings = findings.filter(function (finding) {
-    if (!finding || !finding.title) return false
-    if (FINDING_CATEGORIES.indexOf(finding.category) < 0) return false
-    if (FINDING_TYPES.indexOf(finding.type) < 0) return false
-    if (finding.url && !/^https?:\/\//i.test(finding.url)) return false
-    return true
-  }).map(function (finding) {
-    const localized = localizeAutoFinding(finding, finding.url ? webByUrl.get(finding.url) : null)
-    if (localized && localized.category === 'C1' && !localized.viewpoint) {
-      const source = String(localized.source || '')
-      const academic = source === 'arxiv' || source === 'hf' || source === 'openalex'
-      if (!academic) localized.viewpoint = webViewpoint(localized.title, localized.summary)
+  const keptFindings = []
+  for (const finding of findings) {
+    if (!finding || !finding.title) continue
+    if (FINDING_CATEGORIES.indexOf(finding.category) < 0) continue
+    if (FINDING_TYPES.indexOf(finding.type) < 0) continue
+    if (finding.url && !/^https?:\/\//i.test(finding.url)) continue
+    const key = String(finding.key || '')
+    if (key.indexOf('web:') === 0) {
+      const item = finding.url ? webByUrl.get(finding.url) : null
+      if (!item) continue
+      if (!isBigPictureRelevant(item)) continue
+      localizeAutoFinding(finding, item)
+    } else {
+      localizeAutoFinding(finding, null)
     }
-    return localized
-  })
+    if (finding.category === 'C1' && !finding.viewpoint) {
+      const source = String(finding.source || '')
+      const academic = source === 'arxiv' || source === 'hf' || source === 'openalex'
+      if (!academic) finding.viewpoint = webViewpoint(finding.title, finding.summary)
+    }
+    classifyFinding(finding)
+    keptFindings.push(finding)
+  }
+  session.findings = keptFindings
   const maxFindings = settings && Number(settings.maxFindings) ? Number(settings.maxFindings) : DEFAULT_SETTINGS.maxFindings
   if (session.findings.length > maxFindings) session.findings = session.findings.slice(session.findings.length - maxFindings)
   const topics = Array.isArray(session.topics) ? session.topics : []
@@ -2047,7 +2242,7 @@ export function publicSession(session, limits = {}) {
   const cards = session.cards.slice(-(limits.cards ?? 30)).reverse()
   const web = session.web.slice(-(limits.web ?? 30)).reverse()
   const alerts = session.alerts.slice(-(limits.alerts ?? 20)).reverse()
-  const findings = session.findings.slice(-(limits.findings ?? 30)).reverse()
+  const findings = session.findings.slice(-(limits.findings ?? 80)).reverse()
   return {
     id: session.id,
     title: session.title,
@@ -2076,6 +2271,7 @@ export function publicSession(session, limits = {}) {
     web,
     alerts,
     findings,
+    bigPicture: buildBigPicture(session.findings),
   }
 }
 

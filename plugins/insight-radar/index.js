@@ -157,10 +157,30 @@ function createStore(log) {
   async function save(state) {
     await fsp.mkdir(path.dirname(file), { recursive: true })
     const tmp = file + '.' + process.pid + '.' + Date.now() + '.tmp'
-    await fsp.writeFile(tmp, JSON.stringify(state, null, 2) + '\n', 'utf8')
-    await fsp.rename(tmp, file)
+    try {
+      await fsp.writeFile(tmp, JSON.stringify(state, null, 2) + '\n', 'utf8')
+      await fsp.rename(tmp, file)
+    } catch (error) {
+      try { await fsp.unlink(tmp) } catch { /* ignore */ }
+      throw error
+    }
     cached = state
     stamp = currentStamp()
+    // 清理异常退出遗留的原子写临时文件（保留最近 10 分钟内的，避免误删并发写入）。
+    try {
+      const dir = path.dirname(file)
+      const prefix = path.basename(file) + '.'
+      const cutoff = Date.now() - 10 * 60 * 1000
+      const entries = await fsp.readdir(dir)
+      for (const entry of entries) {
+        if (!entry.startsWith(prefix) || !entry.endsWith('.tmp')) continue
+        const full = path.join(dir, entry)
+        try {
+          const st = await fsp.stat(full)
+          if (st.mtimeMs < cutoff) await fsp.unlink(full)
+        } catch { /* ignore */ }
+      }
+    } catch { /* ignore */ }
   }
 
   function update(mutator) {
@@ -341,7 +361,7 @@ async function fetchJson(url, timeoutMs) {
 
 const GITHUB_REPOS = [
   { repo: 'google-ai-edge/mediapipe', topic: '视觉识别模型' },
-  { repo: 'huggingface/transformers', topic: 'NLP 模型' },
+  { repo: 'open-mmlab/mmpose', topic: '姿态估计' },
 ]
 
 const RELEASE_CACHE = new Map()
@@ -401,12 +421,12 @@ const ARXIV_QUERIES = [
   { topic: '姿态估计', query: 'all:"pose estimation"' },
   { topic: '姿态估计', query: 'all:"human pose"' },
   { topic: '视觉识别模型', query: 'all:"sign language"' },
-  { topic: 'NLP 模型', query: 'all:"large language model" OR all:"natural language processing"' },
+  { topic: '视觉识别模型', query: 'all:"hand gesture" OR all:"skeleton"' },
 ]
 
 const OPENALEX_QUERIES = [
   { topic: '视觉识别模型', query: 'sign language' },
-  { topic: 'NLP 模型', query: 'large language model' },
+  { topic: '姿态估计', query: 'hand pose' },
 ]
 
 const ACADEMIC_CACHE = new Map()
@@ -557,7 +577,6 @@ function trainingTimeliness(finishedAt) {
 }
 
 async function scanTrainingFindings(maxAgeDays) {
-  if (!TRAINING_RUNS_ROOT) return []
   if (Date.now() - TRAINING_CACHE.at < 30 * 60 * 1000) return TRAINING_CACHE.findings
   let entries = []
   try {
@@ -692,12 +711,8 @@ async function fetchHfPapers(maxAgeDays) {
     const published = paper.publishedAt || paper.submittedOnDailyAt || paper.createdAt
     if (!isFreshPublished(published, Date.now(), maxAgeDays)) continue
     const text = title + ' ' + summary
-    const topic = /sign language|hand pose|pose estimation|human pose|gesture|skeleton|keypoint|vision/i.test(text)
-      ? '视觉识别模型'
-      : /language model|large language model|llm|nlp|natural language|transformer/i.test(text)
-        ? 'NLP 模型'
-        : ''
-    if (!topic) continue
+    if (!/sign language|hand pose|hand gesture|hand reconstruction|hand shape|gesture|skeleton|keypoint|pose estimation|human pose|wilor|mediapipe|rtmpose|rtmw/i.test(text)) continue
+    const topic = '视觉识别模型'
     const item = {
       id: idOf('hf:' + id),
       topic: topic,
@@ -1281,13 +1296,15 @@ function toolDefinitions(ctx, store) {
     }),
     defineTool({
       name: 'insight_finding',
-      description: '记录一条对项目有帮助的发现（缺口/风险/机会/参考/行动），进入右侧「为你发现」。只在用户已启用本任务时生效。',
+      description: '记录一条对项目完善有帮助的发现（缺口/风险/机会/参考/行动），进入右侧「为你发现」。优先记录大局观层面的内容：模型选择、模型结构、训练方法、数据策略、端侧部署；写明对项目大局的意义（why）和全局建议（action），不要记零碎小技巧。只在用户已启用本任务时生效。',
       parameters: {
         type: 'object',
         additionalProperties: false,
         required: ['title'],
         properties: {
           category: { type: 'string', enum: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7'], description: 'C1 模型论文 / C2 数据集 / C3 工具库 / C4 训练方法 / C5 端侧 / C6 竞品政策 / C7 内部异常' },
+          contentType: { type: 'string', enum: ['paper', 'repo', 'dataset', 'news', 'internal'], description: '内容类型：paper 论文文献 / repo 工具库 / dataset 数据集 / news 公开资讯 / internal 项目内部；省略时自动判断。' },
+          dimensions: { type: 'array', items: { type: 'string', enum: ['model_choice', 'architecture', 'training', 'data', 'deployment'] }, description: '项目维度标签：model_choice 模型选择 / architecture 模型结构 / training 训练方法 / data 数据策略 / deployment 端侧部署；省略时自动判断。' },
           type: { type: 'string', enum: ['gap', 'risk', 'opportunity', 'reference', 'action'], description: '发现类型' },
           title: { type: 'string', description: '一句话标题' },
           summary: { type: 'string', description: '简要说明' },
@@ -1310,6 +1327,8 @@ function toolDefinitions(ctx, store) {
         const finding = normalizeFinding({
           key: 'tool:' + idOf(id + ':' + title),
           category: String(args.category || 'C1'),
+          contentType: args.contentType ? String(args.contentType) : undefined,
+          dimensions: Array.isArray(args.dimensions) ? args.dimensions : undefined,
           type: String(args.type || 'opportunity'),
           title: title,
           summary: String(args.summary || ''),
@@ -1414,7 +1433,8 @@ function radarRules(store, assembly) {
     '- 出现新的可核查结论（版本、接口、参数、行为）时，调用 insight_learn 记录（topic + statement）。',
     '- 发现矛盾、风险、不确定或与网络最新信息冲突时，调用 insight_doubt。',
     '- 需要联网核对最新内容时，调用 insight_watch（可带 query）。',
-    '- 发现对项目有帮助的缺口/机会/工具/数据集/方法时，调用 insight_finding 记录到「为你发现」。',
+    '- 发现对项目有帮助的缺口/机会/工具/数据集/方法时，调用 insight_finding 记录到「为你发现」：自动带内容类型（论文文献/工具库/数据集/公开资讯/项目内部）和项目维度标签（模型选择/模型结构/训练方法/数据策略/端侧部署）。',
+    '- insight_finding 优先记大局观内容：模型选择、模型结构、训练方法、数据策略、端侧部署；why 写清对项目大局的意义，action 写全局建议，不记零碎小技巧。',
     '- 不要重复记录；未启用时这些工具不会生效。',
   ].join('\n')
 }
@@ -1429,6 +1449,10 @@ export function apply(ctx) {
     logger = console
   }
   const store = createStore(logger)
+  store.load().then(function (state) {
+    if (state.migratedFrom) return store.save(state)
+    return undefined
+  }).catch(function () { /* ignore */ })
 
   for (const definition of toolDefinitions(ctx, store)) {
     ctx.effect(function () { return ctx.tools.register(definition) }, 'dsh-insight-radar: tool ' + definition.name)

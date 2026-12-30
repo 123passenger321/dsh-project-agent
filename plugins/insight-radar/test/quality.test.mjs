@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   answerAlgorithmTopic,
+  buildBigPicture,
+  classifyContentType,
   detectAlerts,
+  inferDimensions,
   extractHtmlArticle,
   extractSurface,
   summarizeArticle,
@@ -346,24 +349,30 @@ test('自动发现评分与分流', () => {
   const finding = findingFromWebItem(fresh)
   assert.ok(finding)
   assert.equal(finding.category, 'C3')
+  assert.equal(finding.contentType, 'repo')
+  assert.ok(finding.dimensions.includes('model_choice'))
+  assert.equal(finding.macro, true)
   assert.ok(finding.score >= 78)
   assert.match(finding.title, /工具库|代码仓库/)
   assert.match(finding.intro, /版本|代码仓库/)
-  assert.equal(finding.why, '')
+  assert.match(finding.why, /模型选型/)
   assert.ok(finding.concepts.length >= 1)
   assert.match(finding.action, /可以怎么用|初步方向/)
   assert.equal(finding.tier, 'realtime')
   const paper = findingFromWebItem({ topic: '姿态估计', title: 'arXiv 新论文：Human Pose Estimation with RTMPose', snippet: 'We present human pose keypoint estimation.', url: 'https://arxiv.org/abs/1', source: 'arxiv', publishedAt: new Date().toISOString() })
-  assert.match(paper.title, /论文观察/)
+  assert.ok(paper)
+  assert.equal(paper.contentType, 'paper')
+  assert.ok(paper.dimensions.length >= 1)
+  assert.match(paper.title, /Human Pose Estimation with RTMPose/)
   assert.ok(!/arXiv 新论文/.test(paper.title))
-  assert.match(paper.intro, /论文|方向/)
-  assert.equal(paper.why, '')
+  assert.match(paper.intro, /参考|方向/)
+  assert.match(paper.why, /模型|结构|训练|数据|端侧/)
   assert.ok(paper.concepts.length >= 1)
-  assert.match(paper.action, /初步方向/)
+  assert.match(paper.action, /全局建议/)
   const risk = findingFromWebItem(Object.assign({}, fresh, { risk: true, url: 'https://github.com/google-ai-edge/mediapipe/releases/tag/v1.2.3' }))
   assert.equal(risk.type, 'risk')
 })
-test('旧英文卡片加载时改成中文问题/方向', () => {
+test('旧英文卡片加载时重建成新叙事并带维度标签', () => {
   const old = {
     key: 'web:https://arxiv.org/abs/2',
     category: 'C1',
@@ -378,15 +387,113 @@ test('旧英文卡片加载时改成中文问题/方向', () => {
   }
   const localized = localizeAutoFinding(old)
   assert.equal(localized.localized, true)
-  assert.match(localized.title, /论文观察/)
-  assert.ok(!/Some English Title/.test(localized.title))
-  assert.match(localized.intro, /论文|方向/)
-  assert.equal(localized.why, '')
+  assert.equal(localized.title, 'Some English Title')
+  assert.equal(localized.contentType, 'paper')
+  assert.ok(Array.isArray(localized.dimensions) && localized.dimensions.length >= 1)
+  assert.match(localized.intro, /参考|方向/)
+  assert.notEqual(localized.why, '')
   assert.ok(localized.concepts.length >= 1)
-  assert.match(localized.action, /初步方向/)
+  assert.match(localized.action, /全局建议/)
   const training = localizeTrainingFinding({ key: 'training:x', title: '训练异常：M3', summary: '最佳 dev WER 56.2%，blank 96.0%；状态 interrupted', why: '', action: '', localized: false })
   assert.match(training.why, /问题/)
   assert.match(training.action, /初步方向/)
   assert.match(training.intro, /训练/)
   assert.ok(training.concepts.length >= 1)
+})
+
+test('内容类型 + 项目维度双标签：论文/数据集/工具库/资讯', () => {
+  const now = new Date().toISOString()
+  const paper = findingFromWebItem({
+    topic: '视觉识别模型',
+    title: 'arXiv 新论文：KiMamba-FS: Kinematic Keyframe Selection and Text-Guided Mamba for Few-Shot Sign Language Recognition',
+    snippet: 'Abstract: We propose a Mamba-based temporal architecture for few-shot sign language recognition with a lightweight decoder.',
+    url: 'https://arxiv.org/abs/2612.00002',
+    source: 'arxiv',
+    publishedAt: now,
+  })
+  assert.ok(paper)
+  assert.equal(paper.contentType, 'paper')
+  assert.ok(paper.dimensions.includes('architecture'))
+  assert.equal(paper.macro, true)
+  assert.match(paper.title, /KiMamba-FS/)
+  assert.match(paper.action, /全局建议/)
+  const dataset = findingFromWebItem({
+    topic: '视觉识别模型',
+    title: 'arXiv 新论文：ISL-Connect: A Large-Scale Real-World Indian Sign Language Dataset Collected from Deaf Signers',
+    snippet: 'Abstract: We release a large Indian sign language dataset with signer-independent splits and annotations.',
+    url: 'https://arxiv.org/abs/2612.00003',
+    source: 'arxiv',
+    publishedAt: now,
+  })
+  assert.ok(dataset)
+  assert.equal(dataset.contentType, 'dataset')
+  assert.equal(dataset.category, 'C2')
+  assert.ok(dataset.dimensions.includes('data'))
+  const noise = findingFromWebItem({
+    topic: 'NLP 模型',
+    title: 'HF 每日论文：WebSearchActions: Harnessing Site Search Endpoints for Agentic and Federated Search',
+    snippet: 'Abstract: LLM agents increasingly search on their own while they solve a task.',
+    url: 'https://huggingface.co/papers/2612.26861',
+    source: 'hf',
+    publishedAt: now,
+  })
+  assert.equal(noise, null)
+  assert.equal(classifyContentType({ source: 'github', title: 'GitHub 最新发布：google-ai-edge/mediapipe MediaPipe v1.5.0' }), 'repo')
+  assert.equal(classifyContentType({ source: 'E:\\x\\summary.json', category: 'C7', title: '训练观察' }), 'internal')
+  assert.ok(inferDimensions('lightweight quantized pose estimation transformer').includes('deployment'))
+  assert.ok(inferDimensions('continuous sign language recognition with CTC and beam search').includes('training'))
+})
+
+test('旧状态迁移：清掉模板噪声，保留真论文并重算分类', () => {
+  const now = new Date().toISOString()
+  const raw = {
+    version: 3,
+    sessions: {
+      s1: {
+        armed: true,
+        web: [
+          { topic: '视觉识别模型', title: 'arXiv 新论文：KiMamba-FS: Kinematic Keyframe Selection and Text-Guided Mamba for Few-Shot Sign Language Recognition', snippet: '摘要：We propose a Mamba-based architecture for few-shot sign language recognition.', url: 'https://arxiv.org/abs/2612.00002', publishedAt: now, source: 'arxiv' },
+          { topic: 'NLP 模型', title: 'HF 每日论文：Geometric Decomposition of Reasoning Logic in Latent Spaces', snippet: '摘要：latent chain-of-thought LLM reasoning methods', url: 'https://huggingface.co/papers/2612.28819', publishedAt: now, source: 'hf' },
+        ],
+        findings: [
+          { key: 'web:https://arxiv.org/abs/2612.00002', category: 'C1', type: 'opportunity', title: '论文观察：手语识别', summary: '旧模板', source: 'arxiv', url: 'https://arxiv.org/abs/2612.00002', localized: true, tier: 'digest', status: 'new' },
+          { key: 'web:https://huggingface.co/papers/2612.28819', category: 'C1', type: 'opportunity', title: '论文观察：大语言模型', summary: '旧模板', source: 'hf', url: 'https://huggingface.co/papers/2612.28819', localized: true, tier: 'digest', status: 'new' },
+          { key: 'web:https://example.com/old-template', category: 'C1', type: 'opportunity', title: '论文观察：注意力模型', summary: '旧模板', source: 'arxiv', url: 'https://example.com/old-template', localized: true, tier: 'digest', status: 'new' },
+          { key: 'query:dqn', category: 'C1', type: 'reference', title: 'DQN 算法', summary: '强化学习算法说明', source: '本地算法说明', url: '', localized: false, tier: 'inbox', status: 'new' },
+        ],
+      },
+    },
+  }
+  const state = normalizeState(raw)
+  const session = state.sessions.s1
+  assert.equal(state.migratedFrom, 3)
+  assert.equal(session.web.length, 1)
+  assert.equal(session.findings.length, 2)
+  const kept = session.findings.find((f) => f.key.indexOf('2612.00002') >= 0)
+  assert.ok(kept)
+  assert.equal(kept.contentType, 'paper')
+  assert.ok(kept.dimensions.length >= 1)
+  assert.match(kept.title, /KiMamba-FS/)
+  assert.notEqual(kept.why, '')
+  assert.ok(session.findings.some((f) => f.key === 'query:dqn'))
+})
+
+test('项目大局观：只聚合宏观维度，排除内部记录与已忽略', () => {
+  const view = buildBigPicture([
+    { id: 'a', title: 'KiMamba-FS', contentType: 'paper', dimensions: ['architecture', 'training'], macro: true, score: 90, status: 'new', action: '全局建议：x' },
+    { id: 'b', title: 'ISL-Connect', contentType: 'dataset', dimensions: ['data'], macro: true, score: 80, status: 'new', action: '全局建议：y' },
+    { id: 'c', title: '训练观察', contentType: 'internal', dimensions: ['training'], macro: false, score: 86, status: 'new', action: '初步方向' },
+    { id: 'd', title: '已忽略的论文', contentType: 'paper', dimensions: ['architecture'], macro: true, score: 99, status: 'dismissed', action: 'x' },
+  ])
+  assert.equal(view.length, 5)
+  const arch = view.find((g) => g.id === 'architecture')
+  assert.equal(arch.count, 1)
+  assert.equal(arch.items[0].title, 'KiMamba-FS')
+  const training = view.find((g) => g.id === 'training')
+  assert.equal(training.count, 1)
+  assert.ok(training.items.every((item) => item.title !== '训练观察'))
+  assert.equal(view.find((g) => g.id === 'data').items[0].title, 'ISL-Connect')
+  const session = normalizeState({ sessions: { s1: { armed: true, findings: [{ key: 'web:https://arxiv.org/abs/9', category: 'C1', type: 'opportunity', title: 'x', source: 'arxiv', url: 'https://arxiv.org/abs/9', localized: true }] } } })
+  assert.ok(Array.isArray(session.sessions.s1.findings))
+  assert.ok(Array.isArray(publicSession(session.sessions.s1).bigPicture))
 })

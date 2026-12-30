@@ -90,12 +90,6 @@ function readDshFiles(dshDir, names) {
   if (!json) throw new Error('读取 DSH 安装文件失败：' + String((r.stderr || r.error || 'unknown')).slice(0, 300))
   return json
 }
-function npmTags() {
-  try {
-    const r = spawnSync(process.execPath, ['-e', 'fetch("https://registry.npmjs.org/@deepseek-ai/dsh").then(r=>r.json()).then(j=>console.log(JSON.stringify(j["dist-tags"])))'], { encoding: 'utf8', timeout: 20000 })
-    return JSON.parse((r.stdout || '').trim())
-  } catch { return null }
-}
 function currentTargetVersion() {
   const fromFile = readIf(VERSION_FILE)
   if (fromFile && fromFile.trim()) return fromFile.trim()
@@ -293,8 +287,8 @@ try {
   dshDir = findDshDir()
   if (dshDir) { files = readDshFiles(dshDir, DSH_FILES); try { localVersion = JSON.parse(files.pkg || '{}').version || null } catch {} }
 } catch (e) { log('读取 DSH 安装失败: ' + e.message) }
-let newVersion = opt('version') || localVersion
-if (!newVersion) { const tags = npmTags(); if (tags) { newVersion = tags.next || tags.latest; log('未找到本机 DSH 安装；使用 npm dist-tags: ' + JSON.stringify(tags)) } }
+if (!dshDir || !files || !files.ptc) { log('未找到本机 DSH 安装或内置 PTC 模板（可用 DSH_EXE / DSH_INSTALL_DIR / --dsh-dir 指定）'); process.exit(1) }
+const newVersion = opt('version') || localVersion
 if (!newVersion) { log('无法确定目标 DSH 版本（可用 --version 指定）'); process.exit(1) }
 const oldVersion = currentTargetVersion()
 log('DSH 版本: ' + oldVersion + ' -> ' + newVersion + (localVersion && localVersion !== newVersion ? '（本机安装 ' + localVersion + '）' : '') + (dshDir ? '\nDSH 目录: ' + dshDir : ''))

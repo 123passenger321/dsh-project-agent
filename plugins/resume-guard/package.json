@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-resume-guard",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DSH 本机插件：长任务异常中断时自动保存断点、有限次自动续跑，用尽后在工作区留下中文中断档案。",
+  "description": "DSH 本机插件：长任务异常中断时自动保存断点、有限次自动续跑；先检测外部阻塞（如 cowork 另一端额度用尽），发现就暂停续跑并向用户询问下一步，用尽后留下中文中断档案。",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
@@ -28,7 +28,7 @@
   },
   "scripts": {
     "check": "node --check index.js && node --check test/guard.test.mjs",
-    "test": "node --test test/guard.test.mjs"
+    "test": "node --test test/guard.test.mjs test/integration.test.mjs"
   },
   "keywords": [
     "dsh",

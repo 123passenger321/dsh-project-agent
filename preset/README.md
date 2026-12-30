@@ -2,7 +2,7 @@
 
 DSH agent preset bundle：「项目总管」（Project Lead，preset id `project`，order 6）。
 
-以内置 PTC 预设为基线，增加一份中文工作协议（persona）与 `project-lead` 技能（四张清单：开工 / 团队 / 核验 / 交付与交接），并可选挂载 `@local/cowork`。
+以内置 PTC 预设为基线，增加一份中文工作协议（persona）、`project-lead` 技能（四张清单：开工 / 团队 / 核验 / 交付与交接）与 `dsh-sync` 技能（DSH 升级后同步本仓库），并可选挂载 `@local/cowork`。
 
 ## 安装
 
@@ -20,6 +20,7 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 - `persona.md`：项目总管工作协议（与 patch 内 `persona.prefix` 一致）；
 - `skills/project-lead/SKILL.md`：开工、团队、核验、交付与交接四张清单；
 - `skills/automation-workbench/SKILL.md`：自写自动化工作台（仓库 `plugins/` 插件套件：笔记本、插话、疑点雷达、各类守卫、cowork 模板等）的使用与巡检/自愈流程；
+- `skills/dsh-sync/SKILL.md`：DSH 升级后自动同步：比对当前 DSH 版本与仓库根 `.dsh-version`，运行 `<仓库根>/tools/dsh-sync.mjs` 重建预设/更新文档/校验（需从本仓库安装完整目录，`tools/` 与 `preset/` 同级）；
 - `locale/*.json`、`docs/DETAIL.md`、`icon.svg`：插件管理器的标题、描述、详情与图标。
 
 ## 可选配套
@@ -30,7 +31,7 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 
 - 配置型 bundle，无运行时 `index.js`；
 - 依赖 DSH 内置的 PTC 插件名，DSH 大版本升级后若插件改名需同步更新 `cordis.patch.yml`；
-- 仅提供预设与技能，不安装其它插件、不改 profile。
+- 仅提供预设与技能，不安装其它插件、不改 profile；`dsh-sync` 自动升级需要同仓库的 `tools/dsh-sync.mjs` 与 `.dsh-version`，只单独复制 `preset/` 时技能会提示补全完整仓库。
 
 ## English
 
