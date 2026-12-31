@@ -4,7 +4,7 @@
 
 | 目录 | 是什么 | 给谁 |
 |---|---|---|
-| [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置 PTC 之上固化一整套项目工作方式，附带 `project-lead` 与 `dsh-sync`（DSH 升级自动同步）技能 | 想让 DSH 当项目总管的人 |
+| [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置创造模式（cordis）之上固化一整套项目工作方式，附带 `project-lead` 与 `dsh-sync`（DSH 升级自动同步）技能 | 想让 DSH 当项目总管的人 |
 | [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（30 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板/可离线复现）、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
 | [`tools/`](tools/README.md) | **DSH 升级自动同步工具** `dsh-sync.mjs`：DSH 出新版后自动重建预设、跟进依赖与文档并校验 | 维护本仓库 / 想一键跟上 DSH 新版的人 |
 
@@ -12,11 +12,11 @@
 
 ## 项目总管（`preset/`）做了什么
 
-以内置 PTC 预设（`run_code`）为基线，换上一份中文工作协议（persona）并加 `project-lead` 与 `dsh-sync` 技能：
+以内置创造模式（cordis）预设为基线，换上一份中文工作协议（persona）并加 `project-lead` 与 `dsh-sync` 技能：
 
 - **开工先做能力匹配**：先列出命中的 skill / 插件 / 工具 / 角色，能用现成的不手写，相关 skill 先加载；含糊决策先问，缺陷修复先自查。
 - **复杂任务默认组队**：`agent_teams_*`（按需 3–5 人，写清交付物、验收标准、写作用域）或 `subagent` / `subagent_fork` 并行；简单任务自己做。
-- **执行默认走 PTC**：一次 `run_code` 批量完成读写验，只把摘要带回对话。
+- **执行用当前模式工具**：互不依赖的读取/检索并行发，多步操作合并成一条命令或脚本；只看摘要，不复述长输出。
 - **独立核验、真实性优先**：结论依赖真实产物/数字/命令输出时必须取证；实现者不能兼任审查者；未验证不报通过。
 - **跨 AI 协同只认真实调用**：`cowork_*`、`promptbridge_*`、`qwen-client` 等要留溯源证据、必要时活体检测；不把单侧结果说成双模型结果。
 - **省 token 与交付**：短输出、精炼证据、大文件先检索/摘要、handoff 交接；`present` 交付文件 + 证据（路径/命令/退出码）+ 未验证项与风险；任务产物放独立文件夹、副产物事后清理、长期约定只记纲领进笔记本。
@@ -24,7 +24,7 @@
 - **DSH 升级自动同步**：内置 `dsh-sync` 技能与 persona 规则——每次新会话开工若发现本机 DSH 版本与仓库 `.dsh-version` 不一致（或用户说 DSH 升级了），就加载技能运行仓库根的 `tools/dsh-sync.mjs` 重建预设/更新文档并校验；需要完整仓库（`preset/` 与 `tools/` 同级）。
 - 技能目录从当前 profile 动态解析；**不含任何写死的本机路径**。
 - 检测到当前 profile 装了 `@local/cowork` 时，自动挂上 `cowork_*` 工具；没装则跳过。
-- 工具面跟随内置 PTC 预设（`tools/dsh-sync.mjs` 会按新版内置 PTC 模板重建）。
+- 工具面跟随内置创造模式（cordis）预设（`tools/dsh-sync.mjs` 会按新版内置 cordis 模板重建）。
 
 安装后新建会话，在模式选择器里选择 **项目总管**。
 
@@ -85,7 +85,7 @@ DSH 每次升级后（新版本会改内置预设的插件清单、依赖版本�
 # 只检查，不改文件
 node tools/dsh-sync.mjs --check
 
-# 同步：预设按新版内置 PTC 模板重建、文档版本号、preset 版本、.dsh-version
+# 同步：预设按新版内置创造模式（cordis）模板重建、文档版本号、preset 版本、.dsh-version
 node tools/dsh-sync.mjs
 
 # 同步并提交推送到 GitHub
@@ -93,7 +93,7 @@ node tools/dsh-sync.mjs --push
 ```
 
 - 自动读取本机已安装的 DSH 版本（`DSH_INSTALL_DIR` 或 `app.asar`，需要时用 DSH 自带 Electron 读取）和内置模板。
-- 用新版 `presets/ptc.patch.yml` 重建 `preset/cordis.patch.yml`，保留 `persona.md`、项目技能目录与 `cowork-tools` 条件行，并校验 persona 同步。
+- 用新版内置 `presets/cordis.patch.yml`（创造模式）重建本仓库 `preset/cordis.patch.yml`，保留 `persona.md`、项目技能目录与 `cowork-tools` 条件行，并校验 persona 同步。
 - 若 `forge-github-win-fix/` 还在：新版内置 `forge-github` 仍有换行 bug 时自动重打补丁/更新依赖；上游已修复时只提示「不再需要」。
 - 替换 README/技能里的 DSH 版本号、自增 `preset/package.json` 版本、写 `.dsh-version`；扫描插件是否用了已移除的 DSH API。
 - 同步后在 DSH 插件页重载 bundle（或 `plugin_manager set_plugin` 重新启用 `include:preset-project` 等），新会话生效。
@@ -114,7 +114,7 @@ node tools/dsh-sync.mjs --check          # 版本/预设/文档/API 自检
 node plugins/cowork/cli.mjs --demo "测试"   # cowork 离线流水线（可选）
 ```
 
-- `dsh-sync.mjs --check` 会报告：preset 是否与当前内置 PTC 模板一致、persona 是否同步、文档版本号、插件 API 静态扫描。
+- `dsh-sync.mjs --check` 会报告：preset 是否与当前内置创造模式（cordis）模板一致、persona 是否同步、文档版本号、插件 API 静态扫描。
 - 安装后可在 `plugin_manager` 里确认：`include:preset-project` 为 `active`；内置 `include:forge-github` 为 `active`（0.4.0-rc.2+ 不再有 `forge-github-win`）。
 
 ## 已知限制

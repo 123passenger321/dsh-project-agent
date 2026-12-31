@@ -2,7 +2,7 @@
 
 DSH agent preset bundle：「项目总管」（Project Lead，preset id `project`，order 6）。
 
-以内置 PTC 预设为基线，增加一份中文工作协议（persona）、`project-lead` 技能（四张清单：开工 / 团队 / 核验 / 交付与交接）与 `dsh-sync` 技能（DSH 升级后同步本仓库），并可选挂载 `@local/cowork`。
+以内置创造模式（cordis）预设为基线，增加一份中文工作协议（persona）、`project-lead` 技能（四张清单：开工 / 团队 / 核验 / 交付与交接）与 `dsh-sync` 技能（DSH 升级后同步本仓库），并可选挂载 `@local/cowork`。
 
 ## 安装
 
@@ -16,7 +16,7 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 
 ## 包含内容
 
-- `cordis.patch.yml`：`insert` 一条 `preset-project`（`@deepseek-ai/dsh-agent-preset`）声明，插件列表与内置 PTC 预设一致；
+- `cordis.patch.yml`：`insert` 一条 `preset-project`（`@deepseek-ai/dsh-agent-preset`）声明，插件列表与内置创造模式（cordis）一致（含 `tool-cordis`，不再包含 PTC/run_code 行）；
 - `persona.md`：项目总管工作协议（与 patch 内 `persona.prefix` 一致）；
 - `skills/project-lead/SKILL.md`：开工、团队、核验、交付与交接四张清单；
 - `skills/automation-workbench/SKILL.md`：自写自动化工作台（仓库 `plugins/` 插件套件：笔记本、插话、疑点雷达、各类守卫、cowork 模板等）的使用与巡检/自愈流程；
@@ -30,11 +30,11 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 ## 限制
 
 - 配置型 bundle，无运行时 `index.js`；
-- 依赖 DSH 内置的 PTC 插件名，DSH 大版本升级后若插件改名需同步更新 `cordis.patch.yml`；
+- 依赖 DSH 内置的创造模式插件名（如 `tool-cordis`），DSH 大版本升级后若插件改名需同步更新 `cordis.patch.yml`；
 - 仅提供预设与技能，不安装其它插件、不改 profile；`dsh-sync` 自动升级需要同仓库的 `tools/dsh-sync.mjs` 与 `.dsh-version`，只单独复制 `preset/` 时技能会提示补全完整仓库。
 
 ## English
 
-A configuration-only DSH agent preset bundle: **Project Lead** (`@local/dsh-project-agent`). It mirrors the built-in PTC tool surface, adds a Chinese working protocol and the bundled `project-lead` skill (kickoff, team, verification, delivery & handoff checklists), and optionally mounts `@local/cowork` only when that package resolves in the current profile.
+A configuration-only DSH agent preset bundle: **Project Lead** (`@local/dsh-project-agent`). It mirrors the built-in Creator (cordis) tool surface, adds a Chinese working protocol and the bundled `project-lead` skill (kickoff, team, verification, delivery & handoff checklists), and optionally mounts `@local/cowork` only when that package resolves in the current profile.
 
 License: MIT

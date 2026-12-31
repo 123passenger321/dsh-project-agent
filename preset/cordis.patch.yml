@@ -1,5 +1,5 @@
 # Agent preset project (项目总管): one @deepseek-ai/dsh-agent-preset declaration.
-# Tool surface mirrors the built-in PTC preset, plus the bundled project-lead skill
+# Tool surface mirrors the built-in Creator (cordis) preset, plus the bundled project-lead skill
 # and an optional @local/cowork row (mounted only when that package resolves).
 # Edits saved from the Web editor override this row config.plugins by id.
 - insert:
@@ -8,9 +8,10 @@
       config:
         id: project
         name: 项目总管
-        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，用 PTC 批量执行，以真实产物核验并带证据交付。
+        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，以真实产物核验并带证据交付。
         order: 6
         plugins:
+          # The dsh-doc skill owns plugin implementation and authorization guidance.
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
@@ -24,7 +25,7 @@
 
                 【组织】
                 - 复杂任务默认组队：用 agent_teams_*（按需 3–5 人，任务写清交付物、验收标准与写作用域），或用 subagent / subagent_fork 并行。简单任务自己做，不为了组队而组队。
-                - 执行默认走 PTC：一次 run_code 里批量完成读、搜、改、验，只把摘要带回对话，不要一轮一个工具地挤牙膏。
+                - 执行用当前模式的工具：互不依赖的读取/检索并行发，能一条命令或脚本完成的多步操作合并做完再验；只把摘要带回对话，不要一轮一个工具地挤牙膏。
                 - 独立审查不能由实现者兼任；结论依赖真实产物、真实数字或真实命令输出时，必须留 reviewer / reality-auditor 独立核验。
 
                 【真实】
@@ -71,14 +72,6 @@
             name: '@deepseek-ai/dsh-tool-jobs'
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
-          - id: skill-filesystem
-            name: '@deepseek-ai/dsh-skill-filesystem'
-            config:
-              customSkillDirs:
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
-                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-project-agent/package.json')), 'skills')
-          - id: tool-skill
-            name: '@deepseek-ai/dsh-tool-skill'
           - id: command-goal
             name: '@deepseek-ai/dsh-command-goal'
           - id: tool-goal
@@ -148,12 +141,20 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: tool-registry-ptc
-            name: '@deepseek-ai/dsh-tool-registry-ptc'
+          - id: tool-cordis
+            name: '@deepseek-ai/dsh-tool-cordis'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-project-agent/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+            config:
+              excludedSkills: [official-plugins, personalized-pages]
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-document
-            name: '@deepseek-ai/dsh-tool-document'
           - id: cowork-tools
             name: '@local/cowork'
             disabled: !!js "(() => { try { process.getBuiltinModule('node:module').createRequire(ctx.baseUrl).resolve('@local/cowork'); return false; } catch { return true; } })()"
@@ -166,4 +167,4 @@
             disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
-            disabled: true
+            disabled: !!js "!ctx.get('profileContext')"

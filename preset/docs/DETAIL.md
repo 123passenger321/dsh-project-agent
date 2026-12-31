@@ -1,17 +1,17 @@
 # 项目总管（Project Lead）
 
-`@local/dsh-project-agent` 是一个配置型 agent preset bundle：安装后，在新建会话的模式选择器里多出「项目总管」。它以内置 PTC 预设的工具面为基线，把“先匹配能力、复杂任务组队、PTC 批量执行、真实核验、带证据交付”写成工作协议，并附带一份可加载的 project-lead 工作清单技能。
+`@local/dsh-project-agent` 是一个配置型 agent preset bundle：安装后，在新建会话的模式选择器里多出「项目总管」。它以内置创造模式（cordis）预设的工具面为基线，把“先匹配能力、复杂任务组队、高效执行、真实核验、带证据交付”写成工作协议，并附带一份可加载的 project-lead 工作清单技能。
 
 ## 功能
 
-- **项目总管人格（persona）**：`config.plugins` 里的 `persona` 前缀是一份中文工作协议，覆盖开工澄清、能力匹配、组队与写作用域、PTC 批量执行、独立审查、真实性核验、token 节制、交付与交接。
+- **项目总管人格（persona）**：`config.plugins` 里的 `persona` 前缀是一份中文工作协议，覆盖开工澄清、能力匹配、组队与写作用域、高效执行、独立审查、真实性核验、token 节制、交付与交接。
 - **project-lead 技能**：随包分发 `skills/project-lead/SKILL.md`，包含开工清单、团队清单、核验清单、交付与交接清单。preset 的 `skill-filesystem` 会把本包的 `skills/` 追加到技能目录中（与内置 dsh-doc 等技能并存）。
-- **完整的 PTC 工具面**：从内置 PTC 预设复制全部插件行（bash/pwsh 平台互斥、文件、搜索、后台任务、定时、技能、goal、planning、compaction、delegation/subagent、ask-user、todo、web、PTC 工具注册表、present、文档、插件管理、插件市场等），不改行为。
+- **完整的创造模式工具面**：从内置创造模式（cordis）预设复制全部插件行（bash/pwsh 平台互斥、文件、搜索、后台任务、定时、技能、goal、planning、compaction、subagent、ask-user、todo、web、tool-cordis 运行时检查、present、插件管理、插件市场等），不改行为。
 - **可选的 cowork 工具行**：`cowork-tools` 行指向 `@local/cowork`，仅当当前 profile 能解析到该包时启用；未安装时该行被禁用，其余功能不受影响。
 
 ## 安装与启用
 
-1. 确认当前 profile 已安装 `@deepseek-ai/dsh-agent-preset` 及内置 PTC 预设依赖的插件（官方桌面版自带）。可选：已安装并启用 `@local/cowork`。
+1. 确认当前 profile 已安装 `@deepseek-ai/dsh-agent-preset` 及内置创造模式（cordis）预设依赖的插件（官方桌面版自带）。可选：已安装并启用 `@local/cowork`。
 2. 用插件管理器安装本地 bundle（`plugin_manager` 的 `install_bundle`，目标指向本目录 `preset/`），或在 Plugins 页面安装本目录。
 3. 安装后在新建会话的模式选择器里选择「项目总管」（preset id 为 `project`，order 6）。
 4. 已有会话继续使用启动时的插件版本，改动后请新建会话验证。

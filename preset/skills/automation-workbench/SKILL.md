@@ -10,7 +10,7 @@ description: 自写自动化工作台（DSH 本机插件套件）的使用与巡
 ## 按阶段选工具
 - **开工前**：`notebook_list` 读长期规则；`capability_list` / capability-map 做能力匹配；`context_sources` / `context_build` 打包历史与本地材料；`session_query` / `session_search` 查历史对话；含糊需求先 `ask_user_question`，缺陷类先 `bugfix_clarify_check` / `bugfix_guard_status`。
 - **三件常用件**：**笔记本**（`notebook_add` / `notebook_list`）只记纲领性规则与偏好，每步自动注入；**插话**（aside，右侧小对话）放旁支问题，读写独立、不污染主线上下文；**疑点雷达**（`insight_doubt` / `insight_learn` / `insight_watch` / `insight_status`）记疑点、学习卡片与联网关注，怀疑或不确定时先记一条。
-- **执行中**：PTC `run_code` 批量读写验；长任务 `todo_write` + `goal`；续跑先看 `resume_guard_status`；被 stuck-guard 拦截（重复调用/原地打转）就换路线；上下文紧张用 `/compact` 或 `clm_probe` / `clm_compact`（若装了 clm-lite）；输出保持精简（token-lean / cost-saver）。
+- **执行中**：用当前模式工具并行读取/检索、合并命令或脚本批量读写验；长任务 `todo_write` + `goal`；续跑先看 `resume_guard_status`；被 stuck-guard 拦截（重复调用/原地打转）就换路线；上下文紧张用 `/compact` 或 `clm_probe` / `clm_compact`（若装了 clm-lite）；输出保持精简（token-lean / cost-saver）。
 - **质量与真实**：`contract_guard_scan` 查会话日志损坏（`repair:true` 才修，记备份路径）；`insight_doubt` 记疑点、`insight_learn` 记可核查结论、`insight_watch` 联网关注；结论必须过独立审查与真实产物/命令证据。
 - **发现与外部工具**：缺能力先 `github_skill_search` / `github_ensure` / `github_download`；插件评估用 `plugin_scout_*`；桌面 AI 桥 `promptbridge_*` 或 qwen-client 技能；`optimize_prompt`；多指令与斜杠栈。
 - **收尾**：`present` 交付；长期约定 `notebook_add`（只记纲领）；`context_build` 写 handoff；清理验证副产品（用户后期要用的除外）。

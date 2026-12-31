@@ -4,7 +4,7 @@
  *
  * 幂等，可重复运行：
  *   1. 读取本机已安装的 DSH 版本与内置模板（经 DSH_INSTALL_DIR / app.asar）。
- *   2. 用新版内置 PTC 预设重建 preset/cordis.patch.yml（保留 persona.md、技能目录、cowork 条件行）。
+ *   2. 用新版内置创造模式（cordis）预设重建 preset/cordis.patch.yml（保留 persona.md、技能目录、cowork 条件行）。
  *   3. 若 forge-github-win-fix 仍在且新版内置 forge-github 仍有 Windows 换行 bug，则重打补丁并更新依赖；
  *      若上游已修复，只报告「不再需要」。
  *   4. 更新文档里的 DSH 版本号、preset 版本、.dsh-version；扫描插件是否用了已移除的 DSH API；
@@ -14,7 +14,7 @@
  *   node tools/dsh-sync.mjs --check              只检查，不写文件
  *   node tools/dsh-sync.mjs                      同步到本机 DSH 版本
  *   node tools/dsh-sync.mjs --push               同步后提交并推送 GitHub
- *   node tools/dsh-sync.mjs --version 0.4.0-rc.1 指定目标版本（仍需本机模板）
+ *   node tools/dsh-sync.mjs --version 0.4.0-rc.2 指定目标版本（仍需本机模板）
  *   node tools/dsh-sync.mjs --dsh-dir <path>     指定 DSH 安装目录（@deepseek-ai/dsh 包目录）
  */
 import fs from 'node:fs'
@@ -42,7 +42,7 @@ const DSH_FILES = {
   forgePkg: '../../@deepseek-ai/dsh-experimental-forge-github/package.json',
   forgeLib: '../../@deepseek-ai/dsh-experimental-forge-github/lib/index.js',
   forgeTs: '../../@deepseek-ai/dsh-experimental-forge-github/src/gh.ts',
-  ptc: '../../@deepseek-ai/dsh-web-app/presets/ptc.patch.yml',
+  presetTemplate: '../../@deepseek-ai/dsh-web-app/presets/cordis.patch.yml',
 }
 const isAsarPath = (p) => /\.asar([\\/]|$)/i.test(p)
 function findDshDir() {
@@ -105,7 +105,7 @@ function currentTargetVersion() {
 // ---------- 2. preset 生成 ----------
 const HEADER = [
   '# Agent preset project (项目总管): one @deepseek-ai/dsh-agent-preset declaration.',
-  '# Tool surface mirrors the built-in PTC preset, plus the bundled project-lead skill',
+  '# Tool surface mirrors the built-in Creator (cordis) preset, plus the bundled project-lead skill',
   '# and an optional @local/cowork row (mounted only when that package resolves).',
   '# Edits saved from the Web editor override this row config.plugins by id.',
 ].join('\n')
@@ -126,17 +126,19 @@ function personaBlock(personaMd) {
 function buildPreset(template, personaMd) {
   let t = template.replace(/\r\n/g, '\n')
   t = t.replace(/^(?:#[^\n]*\n)+(?=- insert:)/, HEADER + '\n')
-  if (!t.includes('- id: preset-ptc')) throw new Error('PTC 模板结构变了：找不到 preset-ptc')
-  t = t.replace('    - id: preset-ptc\n', '    - id: preset-project\n')
-  t = t.replace('        id: ptc\n', '        id: project\n        name: 项目总管\n        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，用 PTC 批量执行，以真实产物核验并带证据交付。\n')
-  t = t.replace('        order: 3\n', '        order: 6\n')
+  if (!t.includes('- id: preset-cordis')) throw new Error('创造模式模板结构变了：找不到 preset-cordis')
+  t = t.replace('    - id: preset-cordis\n', '    - id: preset-project\n')
+  if (!t.includes('        id: cordis\n')) throw new Error('创造模式模板结构变了：找不到 id: cordis')
+  t = t.replace('        id: cordis\n', '        id: project\n        name: 项目总管\n        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，以真实产物核验并带证据交付。\n')
+  if (!t.includes('        order: 5\n')) throw new Error('创造模式模板结构变了：找不到 order: 5')
+  t = t.replace('        order: 5\n', '        order: 6\n')
   const pStart = t.indexOf('          - id: persona\n')
-  if (pStart < 0) throw new Error('PTC 模板里找不到 persona 行')
+  if (pStart < 0) throw new Error('创造模式模板里找不到 persona 行')
   const pNext = t.slice(pStart + 1).search(/\n          - id: /)
-  if (pNext < 0) throw new Error('PTC 模板里 persona 后面找不到下一个插件')
+  if (pNext < 0) throw new Error('创造模式模板里 persona 后面找不到下一个插件')
   t = t.slice(0, pStart) + personaBlock(personaMd) + '\n' + t.slice(pStart + 1 + pNext + 1)
   const sfIdx = t.indexOf('          - id: skill-filesystem\n')
-  if (sfIdx < 0) throw new Error('PTC 模板里找不到 skill-filesystem 行')
+  if (sfIdx < 0) throw new Error('创造模式模板里找不到 skill-filesystem 行')
   const sfEndRel = t.slice(sfIdx + 10).search(/\n          - id: /)
   const sfEnd = sfEndRel < 0 ? t.length : sfIdx + 10 + sfEndRel + 1
   let sfBlock = t.slice(sfIdx, sfEnd)
@@ -148,7 +150,7 @@ function buildPreset(template, personaMd) {
   }
   t = t.slice(0, sfIdx) + sfBlock + t.slice(sfEnd)
   const pmIdx = t.indexOf('          - id: tool-plugin-manager\n')
-  if (pmIdx < 0) throw new Error('PTC 模板里找不到 tool-plugin-manager 行')
+  if (pmIdx < 0) throw new Error('创造模式模板里找不到 tool-plugin-manager 行')
   if (!t.includes('id: cowork-tools')) t = t.slice(0, pmIdx) + COWORK_ROW + '\n' + t.slice(pmIdx)
   return t.endsWith('\n') ? t : t + '\n'
 }
@@ -168,6 +170,8 @@ function validatePreset(text, personaMd) {
   }
   if (!text.includes('id: cowork-tools')) problems.push('缺少 cowork-tools 行')
   if (!text.includes("resolve('@local/dsh-project-agent/package.json')")) problems.push('skill-filesystem 缺少项目技能目录')
+  if (!text.includes('id: tool-cordis')) problems.push('缺少 tool-cordis（创造模式工具面）')
+  if (text.includes('preset-ptc') || text.includes('tool-registry-ptc')) problems.push('残留 PTC 预设内容')
   return { problems }
 }
 const presetIdsOf = (text) => [...text.matchAll(/^ +- id: ([a-z0-9-]+)$/gm)].map((m) => m[1])
@@ -287,7 +291,7 @@ try {
   dshDir = findDshDir()
   if (dshDir) { files = readDshFiles(dshDir, DSH_FILES); try { localVersion = JSON.parse(files.pkg || '{}').version || null } catch {} }
 } catch (e) { log('读取 DSH 安装失败: ' + e.message) }
-if (!dshDir || !files || !files.ptc) { log('未找到本机 DSH 安装或内置 PTC 模板（可用 DSH_EXE / DSH_INSTALL_DIR / --dsh-dir 指定）'); process.exit(1) }
+if (!dshDir || !files || !files.presetTemplate) { log('未找到本机 DSH 安装或内置创造模式（cordis）模板（可用 DSH_EXE / DSH_INSTALL_DIR / --dsh-dir 指定）'); process.exit(1) }
 const newVersion = opt('version') || localVersion
 if (!newVersion) { log('无法确定目标 DSH 版本（可用 --version 指定）'); process.exit(1) }
 const oldVersion = currentTargetVersion()
@@ -298,22 +302,22 @@ const report = []
 const personaPath = path.join(ROOT, 'preset', 'persona.md')
 const presetPath = path.join(ROOT, 'preset', 'cordis.patch.yml')
 const personaMd = readIf(personaPath) || ''
-if (files && files.ptc) {
+if (files && files.presetTemplate) {
   const curPreset = readIf(presetPath) || ''
   let nextPreset = curPreset
   try {
-    nextPreset = buildPreset(files.ptc, personaMd)
+    nextPreset = buildPreset(files.presetTemplate, personaMd)
     if (nextPreset !== curPreset) {
       const before = new Set(presetIdsOf(curPreset)), after = new Set(presetIdsOf(nextPreset))
       const added = [...after].filter((x) => !before.has(x)), removed = [...before].filter((x) => !after.has(x))
       if (!CHECK) write(presetPath, nextPreset)
-      report.push('preset 已按新版 PTC 模板重建' + (added.length ? '；新增: ' + added.join(', ') : '') + (removed.length ? '；移除: ' + removed.join(', ') : ''))
+      report.push('preset 已按新版创造模式（cordis）模板重建' + (added.length ? '；新增: ' + added.join(', ') : '') + (removed.length ? '；移除: ' + removed.join(', ') : ''))
       changed = true
-    } else report.push('preset 已与新版 PTC 模板一致')
+    } else report.push('preset 已与新版创造模式（cordis）模板一致')
   } catch (e) { report.push('preset 重建失败: ' + e.message) }
   const v = validatePreset(CHECK ? curPreset : nextPreset, personaMd)
   if (v.problems.length) report.push('预设校验问题: ' + v.problems.join('; '))
-} else report.push('未能读取新版 PTC 模板，跳过 preset 重建')
+} else report.push('未能读取新版创造模式（cordis）模板，跳过 preset 重建')
 const forgeRes = syncForge(files, newVersion)
 if (forgeRes.changed) changed = true
 if (forgeRes.skipped) report.push('forge-github-win-fix: ' + forgeRes.skipped)
