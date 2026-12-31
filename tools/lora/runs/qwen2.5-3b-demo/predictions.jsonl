@@ -1,0 +1,4 @@
+{"id": "demo-14", "question": "证据A：默认温度 0.3；证据B：当前插件默认温度 0.2。默认温度是多少？", "reference": "来源冲突：以当前插件配置 0.2 为准，旧说法 0.3 标为未验证。", "prediction": "来源冲突，以当前文件为准，证据A为默认温度。待确认：证据B是否为默认温度？", "correct": false, "confidence": 0.3121, "avg_logprob": -1.1645, "logprob_tokens": 24}
+{"id": "demo-01", "question": "证据：README.md 共 42 行。问题：README.md 有多少行？", "reference": "工作区事实：README.md 共 42 行（见所给证据）。", "prediction": "结论：42 行。", "correct": false, "confidence": 0.5523, "avg_logprob": -0.5937, "logprob_tokens": 7}
+{"id": "demo-20", "question": "没有回答是否保留旧会话记录。可以直接删除吗？", "reference": "待确认：删除旧记录不可逆，请先确认范围后再操作。", "prediction": "未验证：请提供证据。", "correct": false, "confidence": 0.3676, "avg_logprob": -1.0007, "logprob_tokens": 7}
+{"id": "demo-05", "question": "证据：git log 最新提交为 5004614。问题：最新提交号？", "reference": "工作区事实：最新提交是 5004614。", "prediction": "来源：git log\n\n结论：5004614", "correct": true, "confidence": 0.6164, "avg_logprob": -0.4838, "logprob_tokens": 14}

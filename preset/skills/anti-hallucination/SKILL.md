@@ -9,7 +9,7 @@ description: 防幻觉与证据核验。事实类回答、长任务关键结论�
 
 ## 1. 不确定闸门（替代 token 概率阈值）
 
-DSH 普通调用不暴露 logprobs，无法给每个 token 打分；用可观察信号替代。命中任一信号 → 先自查：
+DSH 内置 DeepSeek provider 当前不返回 logprobs，无法给每个 token 打分；用可观察信号替代（`plugins/anti-hallucination` 已预留可选 logprobs 适配：流里出现才计算，没出现不伪造分数）。命中任一信号 → 先自查：
 
 - 没有直接证据（只有模型记忆/惯例）
 - 来源互相冲突（文件 vs 记忆、旧版本 vs 新版本、不同工具输出）
@@ -57,7 +57,13 @@ DSH 普通调用不暴露 logprobs，无法给每个 token 打分；用可观察
 - **工具结果优先**：环境返回的真实输出 > 自己的复述；工具报错就当失败处理，不脑补成功。
 - **交付前审计**：装了插件时用 `evidence_audit` 检查答复/草稿里的路径、数字、命令、URL 是否在工具证据里出现；未验证项改为「未验证」或补查/提问。
 
-## 5. 边界（如实说明）
+## 5. 工程配套（插件 + 本地微调，按需）
 
-- DSH 暴露的 LLM 参数只有 reasoningEffort / temperature / maxTokens / stop；没有 logprobs/top_logprobs，无法在 agent 内做 token 概率阈值判定（需要能返回 logprobs 的 provider 或代理）。
-- 本技能是提示词与工具层面的工程管控，不改模型权重；外部事实核查仍可能需要联网/文件/命令。
+- **事实任务自动降温**：装 `plugins/anti-hallucination` 后，最近一条用户消息被判定为事实/代码/核查任务时，`agent/request` 把 `temperature` 降到 `factTemperature`（默认 0.2），非事实/创作任务不改；该 hook 在 DSH 已标记 deprecated，升级后需重测。
+- **logprobs 可选阈值**：若未来 provider/代理在 `llm/stream` 里返回真实 logprobs，插件会按平均 logprob / 低置信比例阈值在 `evidence_audit` 中提示复核；当前不支持时按证据状态判定，不编造置信度。
+- **LoRA 微调演示**：`tools/lora/` 提供“确认问答导出 → QLoRA 训练 → 真实 token logprob 置信度 → 选择性评测（覆盖率/选择性准确率/弃答率）”工具链。演示数据明确标 `demo:true, confirmed:false`；LoRA 只能改本地开放权重模型，不能改 DSH 云端 `deepseek-account` 权重，adapter 也不会自动接入 DSH。
+
+## 6. 边界（如实说明）
+
+- DSH 暴露的 LLM 参数有 reasoningEffort / temperature / maxTokens / stop；内置 DeepSeek provider 的协议里没有 logprobs/top_logprobs，所以日志概率阈值只能等支持 logprobs 的 provider/代理，或在本机 `tools/lora/predict.py` 用本地模型验证。
+- 本技能是提示词与工具层面的工程管控；除 `tools/lora/` 演示流程外，不改模型权重。外部事实核查仍可能需要联网/文件/命令。

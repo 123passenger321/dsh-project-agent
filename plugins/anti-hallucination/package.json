@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-anti-hallucination",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "DSH 本机插件：抗幻觉闸门——常驻证据纪律、动态注入工作区知识包、记录会话工具证据，并提供 evidence_audit 交付前审计工具。",
+  "description": "DSH 本机插件：抗幻觉闸门——常驻证据纪律、工作区知识包注入、会话证据账本、交付前 evidence_audit，事实类任务自动降低采样温度，并可选消费 provider logprobs 阈值。",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

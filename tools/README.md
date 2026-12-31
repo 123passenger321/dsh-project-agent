@@ -36,6 +36,10 @@ node tools/workspace-knowledge.mjs --print            # 只打印不写文件
 node tools/workspace-knowledge.mjs --check            # 检查是否过期（过期退出码 1）
 ```
 
+## tools/lora/ — 防幻觉 LoRA 演示与选择性评测
+
+本地微调演示工具链：`export-dataset.mjs`（只收确认问答导出 train/eval）、`train_qlora.py`（LoRA/QLoRA，支持 `--dry-run`）、`predict.py`（真实 token logprob 置信度）、`eval_selective.mjs`（覆盖率/选择性准确率/弃答率）。详见 [`lora/README.md`](lora/README.md)。演示数据明确标注 `demo:true, confirmed:false`，不是用户确认数据；LoRA 只作用于本地开放模型，不改 DSH 云端权重。
+
 ## 每周巡检（维护者可选）
 
 可在 DSH 里用 `schedule_create` 建一个每周周末的定时任务（例如 `target: new`、`RRULE:FREQ=WEEKLY;BYDAY=SU`，Asia/Shanghai 20:00）。prompt 要点：

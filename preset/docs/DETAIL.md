@@ -6,7 +6,7 @@
 
 - **项目总管人格（persona）**：`config.plugins` 里的 `persona` 前缀是一份中文工作协议，覆盖开工澄清、能力匹配、组队与写作用域、高效执行、独立审查、真实性核验、token 节制、交付与交接。
 - **project-lead 技能**：随包分发 `skills/project-lead/SKILL.md`，包含开工清单、团队清单、核验清单、交付与交接清单。
-- **anti-hallucination 技能**：随包分发 `skills/anti-hallucination/SKILL.md`，规定证据账本与三栏交付、不确定时先自查再提问、工作区知识包优先、长任务防漂移与能力边界。preset 的 `skill-filesystem` 会把本包的 `skills/` 追加到技能目录中（与内置 dsh-doc 等技能并存）。
+- **anti-hallucination 技能**：随包分发 `skills/anti-hallucination/SKILL.md`，规定证据账本与三栏交付、不确定时先自查再提问、工作区知识包优先、长任务防漂移与能力边界；配套插件可对事实类任务降温并可选消费 logprobs，仓库 `tools/lora/` 提供本地 LoRA 演示与选择性评测工具。preset 的 `skill-filesystem` 会把本包的 `skills/` 追加到技能目录中（与内置 dsh-doc 等技能并存）。
 - **完整的创造模式工具面**：从内置创造模式（cordis）预设复制全部插件行（bash/pwsh 平台互斥、文件、搜索、后台任务、定时、技能、goal、planning、compaction、subagent、ask-user、todo、web、tool-cordis 运行时检查、present、插件管理、插件市场等），不改行为。
 - **可选的 cowork 工具行**：`cowork-tools` 行指向 `@local/cowork`，仅当当前 profile 能解析到该包时启用；未安装时该行被禁用，其余功能不受影响。
 

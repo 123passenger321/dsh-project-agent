@@ -7,3 +7,9 @@
         workspaceKnowledge: true
         maxKnowledgeChars: 2400
         promptOrder: 44
+        temperatureControl: true
+        factTemperature: 0.2
+        logprobsThreshold: true
+        logprobThreshold: -1.5
+        lowConfidenceRatio: 0.25
+        logprobMinTokens: 20

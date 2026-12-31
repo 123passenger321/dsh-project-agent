@@ -1,0 +1,16 @@
+{
+  "schema": "dsh-lora-dataset/v1",
+  "generatedAt": "2026-12-31T13:14:03.815Z",
+  "allowUnconfirmed": true,
+  "demoOnly": true,
+  "confirmedCount": 0,
+  "unconfirmedIncluded": 20,
+  "skippedUnconfirmed": 0,
+  "invalid": 0,
+  "trainCount": 16,
+  "evalCount": 4,
+  "evalRatio": 0.2,
+  "seed": 42,
+  "source": "demo-anti-hallucination.jsonl",
+  "inputSha256": "e2a8b07ddaf498cea1c880b734c49f64441e5f533ae852e83958ed9cc7c7fa20"
+}

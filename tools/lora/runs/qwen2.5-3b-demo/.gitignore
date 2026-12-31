@@ -1,0 +1,3 @@
+# 本地训练产物不提交（体积大或机器相关）
+out/adapter/
+out/checkpoints/

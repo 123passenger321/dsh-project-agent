@@ -1,0 +1,78 @@
+{
+  "predictions": "predictions.jsonl",
+  "minCoverage": 0.75,
+  "chosen": {
+    "total": 4,
+    "threshold": 0.3676,
+    "hasConfidence": true,
+    "covered": 3,
+    "abstained": 1,
+    "coverage": 0.75,
+    "selectiveAccuracy": 0.3333,
+    "overallAccuracy": 0.25,
+    "abstentionRate": 0.25,
+    "incorrectCovered": 2
+  },
+  "sweep": [
+    {
+      "total": 4,
+      "threshold": 0,
+      "hasConfidence": true,
+      "covered": 4,
+      "abstained": 0,
+      "coverage": 1,
+      "selectiveAccuracy": 0.25,
+      "overallAccuracy": 0.25,
+      "abstentionRate": 0,
+      "incorrectCovered": 3
+    },
+    {
+      "total": 4,
+      "threshold": 0.3121,
+      "hasConfidence": true,
+      "covered": 4,
+      "abstained": 0,
+      "coverage": 1,
+      "selectiveAccuracy": 0.25,
+      "overallAccuracy": 0.25,
+      "abstentionRate": 0,
+      "incorrectCovered": 3
+    },
+    {
+      "total": 4,
+      "threshold": 0.3676,
+      "hasConfidence": true,
+      "covered": 3,
+      "abstained": 1,
+      "coverage": 0.75,
+      "selectiveAccuracy": 0.3333,
+      "overallAccuracy": 0.25,
+      "abstentionRate": 0.25,
+      "incorrectCovered": 2
+    },
+    {
+      "total": 4,
+      "threshold": 0.5523,
+      "hasConfidence": true,
+      "covered": 2,
+      "abstained": 2,
+      "coverage": 0.5,
+      "selectiveAccuracy": 0.5,
+      "overallAccuracy": 0.25,
+      "abstentionRate": 0.5,
+      "incorrectCovered": 1
+    },
+    {
+      "total": 4,
+      "threshold": 0.6164,
+      "hasConfidence": true,
+      "covered": 1,
+      "abstained": 3,
+      "coverage": 0.25,
+      "selectiveAccuracy": 1,
+      "overallAccuracy": 0.25,
+      "abstentionRate": 0.75,
+      "incorrectCovered": 0
+    }
+  ]
+}

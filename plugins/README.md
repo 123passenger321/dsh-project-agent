@@ -25,7 +25,7 @@
 | `contract-guard` | 运行时契约兜底 + 会话日志扫描/安全修复工具（`contract_guard_scan` / `contract_guard_status`） |
 | `resume-guard` | 断点守护 v0.2：长任务异常中断时保存断点、有限次自动续跑；先检测外部阻塞（如 cowork 对方额度耗尽）并暂停询问；用尽后留下中文中断档案（`resume_guard_status`） |
 | `stuck-guard` | 卡死自愈：模型重复工具调用/长时间停滞/输出复读时纠错、折叠重复段或取消卡死轮次 |
-| `anti-hallucination` | 抗幻觉闸门：常驻证据纪律、工作区知识包自动注入、会话证据账本，交付前用 `evidence_audit` 抽取路径/数字/命令/URL 对照证据列出未验证项 |
+| `anti-hallucination` | 抗幻觉闸门 v0.2：常驻证据纪律、工作区知识包自动注入、会话证据账本、交付前 `evidence_audit`；事实类任务通过 `agent/request` 自动降温，支持可选 logprobs 阈值（当前 DSH provider 不返回时不伪造分数） |
 | `session-doctor` | 会话日志体检与自愈：启动时扫描并修复损坏的会话日志，保留备份 |
 | `insight-radar` | 疑点雷达 v1.5：任务内自学习、联网关注（GitHub/arXiv/HF/OpenAlex 等）、疑点/学习卡片提醒、内容分类与项目大局观 |
 

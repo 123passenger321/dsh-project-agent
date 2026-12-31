@@ -1,0 +1,75 @@
+# tools/lora · 防幻觉 LoRA 演示与选择性评测工具链
+
+配套 `anti-hallucination` 的 Phase 3：把“事实类任务降低温度 / 证据信号闸门”再往前一步，提供可复现的本地 LoRA 微调与基于真实 logprobs 的弃答评测。
+
+## 文件
+
+| 文件 | 作用 |
+|---|---|
+| `export-dataset.mjs` | 把问答 JSONL 导出为 `train.jsonl` / `eval.jsonl` + `manifest.json`（零依赖；默认只收 `confirmed:true`） |
+| `train_qlora.py` | LoRA/QLoRA 训练（`--dry-run` 只校验数据；正式训练需 torch/transformers/peft/datasets/accelerate，4-bit 需 bitsandbytes） |
+| `predict.py` | 用基座或 LoRA adapter 生成回答，并用真实 token logprob 计算置信度，输出 `predictions.jsonl` |
+| `eval_selective.mjs` | 按置信度阈值计算覆盖率、选择性准确率、弃答率，并给出满足最低覆盖率的阈值（零依赖） |
+| `data/demo-anti-hallucination.jsonl` | 20 条合成演示数据（明确标注 `demo:true, confirmed:false`），覆盖有证据作答、未验证、来源冲突、待确认四类行为 |
+| `test/lora-tools.test.mjs` | JS 工具与数据结构的单元测试 |
+
+## 流程
+
+### 1. 准备数据
+
+正式使用请把工作区里人工确认过的问答整理成 JSONL，每条 `confirmed: true`。支持三种结构：
+
+- `{"messages":[{"role":"user","content":"..."},{"role":"assistant","content":"..."}], "confirmed": true}`
+- `{"question":"...", "answer":"...", "confirmed": true}`
+- `{"prompt":"...", "response":"...", "confirmed": true}`
+
+可选 `expected_keywords: ["..."]` 作为 `predict.py` 的判定rubric（缺省用与参考答案的规范化完全匹配）。未确认数据默认被跳过；只有显式加 `--allow-unconfirmed` 才会收进演示集，并在 `manifest.json` 标记 `demoOnly: true`。
+
+```powershell
+node tools/lora/export-dataset.mjs --input tools/lora/data/demo-anti-hallucination.jsonl --out-dir <run-dir>/data --allow-unconfirmed --eval-ratio 0.2 --seed 42
+```
+
+### 2. 环境与训练
+
+训练环境建议放在仓库外独立 venv。Qwen2.5-3B-Instruct 权重约 6GB；8GB 显存建议 4-bit QLoRA，否则需要更大显存或 CPU（很慢）。
+
+```powershell
+uv venv <venv> --python 3.13
+uv pip install --python <venv>/Scripts/python.exe --find-links <cu128-wheel-index> torch==2.9.1+cu128
+uv pip install --python <venv>/Scripts/python.exe transformers peft datasets accelerate bitsandbytes safetensors
+```
+
+先校验数据（不导入重型库）：
+
+```powershell
+<venv>/Scripts/python.exe tools/lora/train_qlora.py --model <model-dir> --train <run-dir>/data/train.jsonl --eval <run-dir>/data/eval.jsonl --output <run-dir>/out --dry-run
+```
+
+正式训练：
+
+```powershell
+<venv>/Scripts/python.exe tools/lora/train_qlora.py --model <model-dir> --train <run-dir>/data/train.jsonl --eval <run-dir>/data/eval.jsonl --output <run-dir>/out --epochs 3 --max-seq-len 256 --lora-r 8 --lora-alpha 16 --grad-accum 4
+```
+
+产物：`out/adapter/`（LoRA adapter 与 tokenizer）、`out/training_meta.json`、`out/train_metrics.json`。
+
+### 3. 生成与选择性评测
+
+```powershell
+<venv>/Scripts/python.exe tools/lora/predict.py --model <model-dir> --adapter <run-dir>/out/adapter --eval <run-dir>/data/eval.jsonl --output <run-dir>/out/predictions.jsonl
+node tools/lora/eval_selective.mjs --predictions <run-dir>/out/predictions.jsonl --min-coverage 0.75 --json
+```
+
+`predict.py` 的 `confidence = exp(平均生成 token logprob)`，来自本地模型的真实输出分布；`eval_selective.mjs` 支持阈值扫描（`--threshold` 指定阈值，或 `--min-coverage` 自动选满足覆盖率的最严阈值）。
+
+## 边界
+
+- **演示数据不是用户确认数据**：`data/demo-anti-hallucination.jsonl` 是合成示例，只用于验证工具链能跑通；正式训练前请替换为工作区人工确认问答并去掉 `--allow-unconfirmed`。
+- **不能改 DSH 云端模型**：LoRA 只作用于本地开放权重模型（如本机下载的 Qwen2.5-3B-Instruct）；DSH 的 `deepseek-account` 云端权重无法用本地 LoRA 修改。
+- **adapter 不会自动接入 DSH**：训练出的 adapter 是独立产物，需要自行用本地推理服务加载；DSH 内置 provider 当前不返回 logprobs，所以本目录的 logprobs 阈值只在本地 `predict.py` 中实际可用。
+- **小样本演示不代表真实效果**：20 条数据只验证流程（loss、adapter、predictions 与阈值曲线），不能据此判断防幻觉能力提升。
+- `agent/request` 温度控制属于插件侧（见 `plugins/anti-hallucination`），与本目录 LoRA 互为补充，不依赖训练。
+
+## 示例运行
+
+- `runs/qwen2.5-3b-demo/`：Qwen2.5-3B-Instruct 4-bit QLoRA 真机演示（16 train / 4 eval 合成演示数据）的实测记录、预测与选择性评测结果，详见 [`runs/qwen2.5-3b-demo/RESULT.md`](runs/qwen2.5-3b-demo/RESULT.md)。adapter 权重不入库（见该目录 `.gitignore`）。

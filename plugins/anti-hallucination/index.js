@@ -11,7 +11,7 @@ import path from 'node:path'
 export const name = 'dsh-anti-hallucination'
 export const inject = ['systemPrompt']
 
-export const VERSION = '0.1.0'
+export const VERSION = '0.2.0'
 const PROMPT_ORDER = 44
 const WORKSPACE_CONTEXT_ORDER = 860
 const MAX_EVIDENCE_ENTRIES = 120
@@ -25,18 +25,34 @@ const DEFAULTS = {
   workspaceKnowledge: true,
   maxKnowledgeChars: 2400,
   promptOrder: PROMPT_ORDER,
+  temperatureControl: true,
+  factTemperature: 0.2,
+  logprobsThreshold: true,
+  logprobThreshold: -1.5,
+  lowConfidenceRatio: 0.25,
+  logprobMinTokens: 20,
 }
 
 export function normalizeConfig(raw) {
   const c = raw && typeof raw === 'object' ? raw : {}
   const order = Number(c.promptOrder)
   const maxChars = Number(c.maxKnowledgeChars)
+  const factTemp = Number(c.factTemperature)
+  const lpTh = Number(c.logprobThreshold)
+  const lowRatio = Number(c.lowConfidenceRatio)
+  const minTokens = Number(c.logprobMinTokens)
   return {
     enabled: c.enabled !== false,
     includeInPrompt: c.includeInPrompt !== false,
     workspaceKnowledge: c.workspaceKnowledge !== false,
     maxKnowledgeChars: Number.isFinite(maxChars) && maxChars > 200 ? Math.min(maxChars, 12000) : DEFAULTS.maxKnowledgeChars,
     promptOrder: Number.isFinite(order) && order > 0 ? order : DEFAULTS.promptOrder,
+    temperatureControl: c.temperatureControl !== false,
+    factTemperature: Number.isFinite(factTemp) && factTemp >= 0 && factTemp <= 2 ? factTemp : DEFAULTS.factTemperature,
+    logprobsThreshold: c.logprobsThreshold !== false,
+    logprobThreshold: Number.isFinite(lpTh) && lpTh <= 0 ? lpTh : DEFAULTS.logprobThreshold,
+    lowConfidenceRatio: Number.isFinite(lowRatio) && lowRatio > 0 && lowRatio <= 1 ? lowRatio : DEFAULTS.lowConfidenceRatio,
+    logprobMinTokens: Number.isFinite(minTokens) && minTokens >= 1 ? Math.floor(minTokens) : DEFAULTS.logprobMinTokens,
   }
 }
 
@@ -45,7 +61,7 @@ export const PROMPT_TEXT = [
   '- 事实断言先取证：以本工作区文件或命令输出为准，标 path:line 或命令+退出码；未取证的标「未验证」，不写成结论。',
   '- 不确定信号（缺证据、来源冲突、关键数字/路径/命令未验证、多步推断）→ 先自查补证；仍无法确认且影响方向/不可逆，用 ask_user_question 带选项提问。合理提问/承认不知道算合格，无依据肯定断言算错误。',
   '- 长任务防漂移：关键结论前重读来源，不把上一轮未验证推断当事实；交付前用 evidence_audit 检查文本里的路径、数字、命令、URL。',
-  '- 不假装有 token 概率：DSH 不暴露 logprobs，置信度以证据状态为准。',
+  '- 置信度以证据状态为准：DSH 默认不暴露 logprobs，不编造概率；若 provider 返回 logprobs 且低于阈值，复核对应结论。',
 ].join('\n')
 
 function clip(s, n) {
@@ -90,6 +106,62 @@ function argsText(args) {
     try { return clip(JSON.stringify(args), 600) } catch { return '' }
   }
   return clip(parts.join(' | '), 600)
+}
+
+const FACT_TASK_RE = /(查|检索|搜索|核对|验证|审计|统计|列出|列一下|报告|分析|比较|对比|读取|查看|检查|排查|定位|测试|运行|执行|复现|修复|实现|代码|文件|路径|命令|数据|版本|日志|配置|接口|文档|表格|模型|指标|结果|证据|引用|来源|报错|错误|原因|区别|是否|为什么|多少|哪些|哪个|如何|怎么|报错)/
+const FACT_TASK_EN_RE = /\b(check|verify|audit|stat|count|list|report|analy|compare|read|inspect|test|run|fix|implement|code|file|path|command|data|version|log|config|api|doc|error|bug|why|which|how many|fact|evidence)\b/i
+
+export function isFactTask(text) {
+  const s = String(text || '').trim()
+  if (!s) return false
+  return FACT_TASK_RE.test(s) || FACT_TASK_EN_RE.test(s)
+}
+
+// 可选 logprobs 适配：只有 provider/流确实返回 logprobs 时才计算，否则不伪造分数。
+export function extractLogprobSamples(chunk) {
+  const out = []
+  const seen = new Set()
+  const hit = (node) => {
+    const lp = typeof node.logprob === 'number' ? node.logprob : (typeof node.token_logprob === 'number' ? node.token_logprob : undefined)
+    if (lp === undefined || !Number.isFinite(lp) || seen.has(node)) return false
+    seen.add(node)
+    out.push({ token: typeof node.token === 'string' ? node.token : undefined, logprob: lp })
+    return true
+  }
+  const collect = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 8 || out.length >= 4000) return
+    if (Array.isArray(node)) { for (const item of node) collect(item, depth + 1); return }
+    if (hit(node)) return
+    for (const v of Object.values(node)) { if (v && typeof v === 'object') collect(v, depth + 1) }
+  }
+  const skipKeys = new Set(['messages', 'tools', 'system', 'content', 'text', 'delta'])
+  const scan = (node, depth) => {
+    if (!node || typeof node !== 'object' || depth > 6 || out.length >= 4000) return
+    if (Array.isArray(node)) { for (const item of node) scan(item, depth + 1); return }
+    for (const [k, v] of Object.entries(node)) {
+      if (!v || typeof v !== 'object') continue
+      if (k === 'logprobs' || k === 'tokenLogprobs' || k === 'token_logprobs') collect(v, 0)
+      else if (!skipKeys.has(k)) scan(v, depth + 1)
+    }
+  }
+  scan(chunk, 0)
+  return out
+}
+export function evaluateLogprobs(samples, opts = {}) {
+  const arr = Array.isArray(samples) ? samples.filter((s) => s && typeof s.logprob === 'number' && Number.isFinite(s.logprob)) : []
+  const threshold = Number.isFinite(Number(opts.logprobThreshold)) ? Number(opts.logprobThreshold) : DEFAULTS.logprobThreshold
+  const ratioLimit = Number.isFinite(Number(opts.lowConfidenceRatio)) ? Number(opts.lowConfidenceRatio) : DEFAULTS.lowConfidenceRatio
+  const minTokens = Number.isFinite(Number(opts.logprobMinTokens)) ? Number(opts.logprobMinTokens) : DEFAULTS.logprobMinTokens
+  const count = arr.length
+  if (!count) {
+    return { available: false, count: 0, flagged: false, averageLogprob: null, minLogprob: null, lowConfidenceCount: 0, lowConfidenceRatio: 0, threshold, ratioLimit, minTokens }
+  }
+  let sum = 0, min = Infinity, low = 0
+  for (const s of arr) { sum += s.logprob; if (s.logprob < min) min = s.logprob; if (s.logprob < threshold) low += 1 }
+  const averageLogprob = Number((sum / count).toFixed(4))
+  const lowConfidenceRatio = Number((low / count).toFixed(4))
+  const flagged = count >= minTokens && (averageLogprob < threshold || lowConfidenceRatio > ratioLimit)
+  return { available: true, count, flagged, averageLogprob, minLogprob: Number(min.toFixed(4)), lowConfidenceCount: low, lowConfidenceRatio, threshold, ratioLimit, minTokens }
 }
 
 function keyOf(agent) {
@@ -373,6 +445,14 @@ export function renderAudit(result, extra = {}) {
   } else {
     lines.push('全部在证据/工作区/知识包中找到；仍以来源文件与当前命令输出为准。')
   }
+  if (Object.prototype.hasOwnProperty.call(extra, 'logprobs')) {
+    const lp = extra.logprobs
+    if (lp && lp.available) {
+      lines.push('logprobs：平均 ' + lp.averageLogprob + '，低置信比例 ' + (lp.lowConfidenceRatio * 100).toFixed(1) + '%（阈值 ' + lp.threshold + ' / ' + Math.round(lp.ratioLimit * 100) + '%，' + lp.count + ' tokens）' + (lp.flagged ? ' → 低于阈值，复核对应结论并补证' : ' → 在阈值内'))
+    } else {
+      lines.push('logprobs：当前 provider 未返回，按证据状态判定（无虚假置信度）。')
+    }
+  }
   if (extra.cwd) lines.push('工作区：' + extra.cwd)
   return lines.join('\n')
 }
@@ -383,7 +463,7 @@ const states = new Map()
 function stateFor(sid) {
   let st = states.get(sid)
   if (!st) {
-    st = { id: sid, entries: [], totalChars: 0, calls: new Map(), lastAssistantText: '', toolCalls: 0, session: undefined }
+    st = { id: sid, entries: [], totalChars: 0, calls: new Map(), lastAssistantText: '', lastUserText: '', lastLogprobs: null, toolCalls: 0, session: undefined }
     states.set(sid, st)
   }
   return st
@@ -475,6 +555,13 @@ export function apply(ctx, rawConfig) {
         pushEvidence(st, { at: Date.now(), tool: call.name, args: call.args, ok: !isError, text: clip(textOfToolResult(data), MAX_EVIDENCE_TEXT) })
         return
       }
+      if (event.type === 'user/message') {
+        const data = event.data || {}
+        const message = data.message || data
+        const text = textOfContent(message && message.content !== undefined ? message.content : data.content)
+        if (text) st.lastUserText = clip(text, 4000)
+        return
+      }
       if (event.type === 'assistant/message') {
         const data = event.data || {}
         const message = data.message || data
@@ -483,6 +570,55 @@ export function apply(ctx, rawConfig) {
       }
     } catch { /* 事件处理绝不抛错 */ }
   })
+
+  // 事实类任务降低采样温度：只在 agent/request waterfall 里改 temperature，其余字段原样保留。
+  if (cfg.temperatureControl && typeof ctx.on === 'function') {
+    try {
+      ctx.on('agent/request', async (payload, next) => {
+        const base = typeof next === 'function' ? await next() : undefined
+        try {
+          if (!cfg.enabled || !base || typeof base !== 'object') return base
+          const agent = (payload && payload.agent) || currentAgent(ctx)
+          const sid = keyOf(agent)
+          const st = sid ? states.get(sid) : undefined
+          if (!st || !isFactTask(st.lastUserText)) return base
+          if (typeof base.temperature === 'number' && base.temperature <= cfg.factTemperature) return base
+          return { ...base, temperature: cfg.factTemperature }
+        } catch { return base }
+      })
+    } catch { /* agent/request 不可用时静默降级 */ }
+  }
+
+  // 可选 logprobs 阈值：若流里带 logprobs 就统计并在审计报告里提示；没有则什么都不做。
+  if (cfg.logprobsThreshold && typeof ctx.on === 'function') {
+    try {
+      ctx.on('llm/stream', (options, next) => {
+        if (typeof next !== 'function') return undefined
+        const stream = next()
+        if (!stream || typeof stream[Symbol.asyncIterator] !== 'function') return stream
+        return (async function* () {
+          const samples = []
+          try {
+            const sid0 = keyOf(currentAgent(ctx))
+            if (sid0) stateFor(sid0).lastLogprobs = null
+            for await (const chunk of stream) {
+              try {
+                for (const sample of extractLogprobSamples(chunk)) { if (samples.length < 4000) samples.push(sample) }
+              } catch { /* ignore */ }
+              yield chunk
+            }
+          } finally {
+            try {
+              if (samples.length) {
+                const sid = keyOf(currentAgent(ctx))
+                if (sid) stateFor(sid).lastLogprobs = evaluateLogprobs(samples, cfg)
+              }
+            } catch { /* ignore */ }
+          }
+        })()
+      })
+    } catch { /* llm/stream 不可用时静默降级 */ }
+  }
 
   ctx.inject(['tools'], (scope) => {
     try {
@@ -509,14 +645,16 @@ export function apply(ctx, rawConfig) {
             }
             const knowledge = cwd ? readKnowledgeRaw(cwd) : ''
             const result = auditText(text, { evidence: st ? st.entries : [], cwd, knowledge })
+            const logprobs = st ? st.lastLogprobs : null
             return {
               ok: true,
               evidenceCount: result.evidenceCount,
               summary: { total: result.total, verified: result.verified, unverified: result.unverifiedCount },
               unverified: result.unverified,
               claims: result.claims,
+              logprobs: logprobs || null,
               cwd: cwd || null,
-              text: renderAudit(result, { cwd }),
+              text: renderAudit(result, { cwd, logprobs: logprobs || null }),
             }
           } catch (error) {
             return { ok: false, text: 'evidence_audit failed: ' + (error && error.message ? error.message : String(error)) }
@@ -527,4 +665,4 @@ export function apply(ctx, rawConfig) {
   })
 }
 
-export const __internals = { extractClaims, auditText, renderAudit, normalizeConfig, buildKnowledgeContext, argsText, textOfContent }
+export const __internals = { extractClaims, auditText, renderAudit, normalizeConfig, buildKnowledgeContext, argsText, textOfContent, isFactTask, extractLogprobSamples, evaluateLogprobs }
