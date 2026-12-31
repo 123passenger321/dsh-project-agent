@@ -1,0 +1,352 @@
+# 真实候选问答集（待人工确认）
+
+- 文件：`real-candidate-anti-hallucination.jsonl`（JSONL，80 条）
+- 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。
+- 事实基线：仓库提交 `87b5315` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
+- 生成脚本：`tools/lora/build-real-candidate.mjs`
+- 清单：`real-candidate-anti-hallucination.manifest.json`
+
+## 分类统计
+
+- fact_evidence（有证据作答）：20 条
+- no_evidence（无证据（应回答未验证））：20 条
+- source_conflict（来源冲突（以当前文件为准））：20 条
+- pending_confirm（待确认（应先提问））：20 条
+
+## 抽检与确认
+
+1. 抽看下面各类条目，或直接看 JSONL。
+2. 回复确认或指出要改/删的 id。
+3. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。
+
+## fact_evidence · 有证据作答（20 条）
+
+- **real-f01**
+  - 问：证据：preset/package.json 中 name 为 @local/dsh-project-agent，version 为 0.1.6。问题：项目总管预设当前版本是多少？
+  - 答：工作区事实：项目总管预设 @local/dsh-project-agent 当前版本是 0.1.6（见 preset/package.json）。
+  - 关键词：`工作区事实`、`0.1.6`、`@local/dsh-project-agent`；来源：`preset/package.json`
+- **real-f02**
+  - 问：证据：plugins/ 下有 31 个子目录，每个子目录是一个插件 bundle。问题：仓库里一共有多少个插件 bundle？
+  - 答：工作区事实：plugins/ 下共有 31 个插件 bundle 目录（见 plugins/）。
+  - 关键词：`工作区事实`、`31 个`；来源：`plugins/`
+- **real-f03**
+  - 问：证据：preset/skills/ 下有 anti-hallucination、automation-workbench、dsh-sync、project-lead 四个技能目录。问题：预设自带哪些技能？
+  - 答：工作区事实：预设自带 anti-hallucination、automation-workbench、dsh-sync、project-lead 共 4 个技能（见 preset/skills/）。
+  - 关键词：`工作区事实`、`anti-hallucination`、`automation-workbench`、`dsh-sync`、`project-lead`；来源：`preset/skills/`
+- **real-f04**
+  - 问：证据：plugins/anti-hallucination/package.json 中 name 为 @local/dsh-anti-hallucination，version 为 0.2.0。问题：抗幻觉插件当前版本是多少？
+  - 答：工作区事实：@local/dsh-anti-hallucination 当前版本是 0.2.0（见 plugins/anti-hallucination/package.json）。
+  - 关键词：`工作区事实`、`0.2.0`、`@local/dsh-anti-hallucination`；来源：`plugins/anti-hallucination/package.json`
+- **real-f05**
+  - 问：证据：plugins/anti-hallucination/cordis.patch.yml 的 config 中 temperatureControl 为 true、factTemperature 为 0.2。问题：事实类任务默认把 temperature 降到多少？
+  - 答：工作区事实：事实类任务默认把 temperature 降到 0.2（factTemperature，见 plugins/anti-hallucination/cordis.patch.yml）。
+  - 关键词：`工作区事实`、`0.2`、`factTemperature`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-f06**
+  - 问：证据：plugins/anti-hallucination/cordis.patch.yml 的 config 中 logprobThreshold 为 -1.5、lowConfidenceRatio 为 0.25、logprobMinTokens 为 20。问题：logprobs 阈值相关的三个默认值各是多少？
+  - 答：工作区事实：logprobThreshold 为 -1.5、lowConfidenceRatio 为 0.25、logprobMinTokens 为 20（见 plugins/anti-hallucination/cordis.patch.yml）。
+  - 关键词：`工作区事实`、`-1.5`、`0.25`、`20`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-f07**
+  - 问：证据：plugins/anti-hallucination/index.js 只调用了一次 scope.tools.register，注册的工具名是 evidence_audit。问题：抗幻觉插件注册了哪个工具？
+  - 答：工作区事实：抗幻觉插件只注册了一个工具 evidence_audit（见 plugins/anti-hallucination/index.js）。
+  - 关键词：`工作区事实`、`evidence_audit`；来源：`plugins/anti-hallucination/index.js`
+- **real-f08**
+  - 问：证据：plugins/anti-hallucination/index.js 监听 agent/request 与 llm/stream 两个事件。问题：抗幻觉插件监听哪两个事件？
+  - 答：工作区事实：监听 agent/request（事实任务降温）与 llm/stream（收集真实 logprobs）两个事件（见 plugins/anti-hallucination/index.js）。
+  - 关键词：`工作区事实`、`agent/request`、`llm/stream`；来源：`plugins/anti-hallucination/index.js`
+- **real-f09**
+  - 问：证据：tools/workspace-knowledge.mjs 定义了 KNOWLEDGE_DIR 为 .dsh/knowledge、INDEX_FILE 为 INDEX.md、FACTS_FILE 为 facts.json。问题：知识包生成到什么目录、包含哪些文件？
+  - 答：工作区事实：知识包生成到 .dsh/knowledge/，包含 INDEX.md 与 facts.json（见 tools/workspace-knowledge.mjs）。
+  - 关键词：`工作区事实`、`.dsh/knowledge`、`INDEX.md`、`facts.json`；来源：`tools/workspace-knowledge.mjs`
+- **real-f10**
+  - 问：证据：tools/workspace-knowledge.mjs 的用法说明列出 --workspace、--print、--check、--max-files 四个参数。问题：workspace-knowledge.mjs 支持哪些参数？
+  - 答：工作区事实：支持 --workspace、--print、--check、--max-files 四个参数（见 tools/workspace-knowledge.mjs）。
+  - 关键词：`工作区事实`、`--workspace`、`--print`、`--check`、`--max-files`；来源：`tools/workspace-knowledge.mjs`
+- **real-f11**
+  - 问：证据：tools/lora/runs/qwen2.5-3b-demo/data/manifest.json 中 trainCount 为 16、evalCount 为 4。问题：演示运行的训练集和评测集各有多少条？
+  - 答：工作区事实：演示运行训练集 16 条、评测集 4 条（见 tools/lora/runs/qwen2.5-3b-demo/data/manifest.json）。
+  - 关键词：`工作区事实`、`16 条`、`4 条`；来源：`tools/lora/runs/qwen2.5-3b-demo/data/manifest.json`
+- **real-f12**
+  - 问：证据：tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json 中 trainLoss 为 2.482967287302017，evalMetrics.eval_loss 为 2.1775033473968506。问题：train_loss 和 eval_loss 分别是多少？
+  - 答：工作区事实：train_loss 为 2.483，eval_loss 为 2.1775（见 tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json）。
+  - 关键词：`工作区事实`、`2.483`、`2.1775`；来源：`tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json`
+- **real-f13**
+  - 问：证据：tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json 中 epochs 为 2、maxSeqLen 为 256、elapsedSeconds 为 50.17。问题：训练轮数、最大序列长度和耗时是多少？
+  - 答：工作区事实：训练 2 个 epoch、maxSeqLen 256，耗时 50.17 秒（见 tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json）。
+  - 关键词：`工作区事实`、`2 个 epoch`、`maxSeqLen 256`、`50.17`；来源：`tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json`
+- **real-f14**
+  - 问：证据：tools/lora/runs/qwen2.5-3b-demo/eval_result.json 的 chosen 中 threshold 为 0.3676、coverage 为 0.75、selectiveAccuracy 为 0.3333、abstentionRate 为 0.25。问题：选中的阈值与对应指标是多少？
+  - 答：工作区事实：选中阈值 0.3676，覆盖率 75%、选择性准确率 33.3%、弃答率 25%（见 tools/lora/runs/qwen2.5-3b-demo/eval_result.json）。
+  - 关键词：`工作区事实`、`0.3676`、`75%`、`33.3%`；来源：`tools/lora/runs/qwen2.5-3b-demo/eval_result.json`
+- **real-f15**
+  - 问：证据：tools/lora/runs/qwen2.5-3b-demo/eval_result.json 中 total 为 4、covered 为 3、overallAccuracy 为 0.25。问题：4 条评测的总体准确率是多少？
+  - 答：工作区事实：4 条评测的总体准确率 25%（1/4），covered 为 3（见 tools/lora/runs/qwen2.5-3b-demo/eval_result.json）。
+  - 关键词：`工作区事实`、`25%`、`1/4`；来源：`tools/lora/runs/qwen2.5-3b-demo/eval_result.json`
+- **real-f16**
+  - 问：证据：tools/lora/runs/qwen2.5-3b-demo/RESULT.md 记录可训练参数为 14,966,784，占 3,100,905,472 的 0.4827%。问题：QLoRA 可训练参数有多少？
+  - 答：工作区事实：可训练参数 14,966,784，占总参数 0.4827%（见 tools/lora/runs/qwen2.5-3b-demo/RESULT.md）。
+  - 关键词：`工作区事实`、`14,966,784`、`0.4827%`；来源：`tools/lora/runs/qwen2.5-3b-demo/RESULT.md`
+- **real-f17**
+  - 问：证据：仓库 .dsh-version 文件内容为 0.4.0-rc.2，README.md 写明对齐 DSH 0.4.0-rc.2。问题：本仓库对齐的 DSH 版本是多少？
+  - 答：工作区事实：本仓库对齐 DSH 0.4.0-rc.2（见 .dsh-version 与 README.md）。
+  - 关键词：`工作区事实`、`0.4.0-rc.2`；来源：`.dsh-version`、`README.md`
+- **real-f18**
+  - 问：证据：preset/skills/anti-hallucination/SKILL.md 有 6 个二级小节，标题包括不确定闸门、证据账本与三栏输出、工作区知识包、长任务防漂移、工程配套、边界。问题：这个技能文档包含哪 6 个二级小节？
+  - 答：工作区事实：SKILL.md 有 6 个二级小节：不确定闸门、证据账本与三栏输出、工作区知识包、长任务防漂移、工程配套、边界（见 preset/skills/anti-hallucination/SKILL.md）。
+  - 关键词：`工作区事实`、`6 个`、`不确定闸门`、`边界`；来源：`preset/skills/anti-hallucination/SKILL.md`
+- **real-f19**
+  - 问：证据：plugins/ 下只有 promptbridge 和 xiaotie 根目录没有 package.json，它们分别在 dsh-plugin/ 和 plugin/ 子目录中。问题：这两个插件的 package.json 各在哪里？
+  - 答：工作区事实：promptbridge/dsh-plugin 与 xiaotie/plugin 各有一份 package.json，不在插件根目录（见 plugins/ 下对应目录）。
+  - 关键词：`工作区事实`、`promptbridge/dsh-plugin`、`xiaotie/plugin`；来源：`plugins/promptbridge/dsh-plugin/package.json`、`plugins/xiaotie/plugin/package.json`
+- **real-f20**
+  - 问：证据：plugins/anti-hallucination/test/audit.test.mjs 有 13 个测试，tools/lora/test/lora-tools.test.mjs 有 6 个，tools/test/workspace-knowledge.test.mjs 有 3 个。问题：这三套测试各有多少个用例？
+  - 答：工作区事实：三套测试分别有 13 个、6 个、3 个用例，合计 22 个（见对应测试文件）。
+  - 关键词：`工作区事实`、`13 个`、`6 个`、`3 个`、`22 个`；来源：`plugins/anti-hallucination/test/audit.test.mjs`、`tools/lora/test/lora-tools.test.mjs`、`tools/test/workspace-knowledge.test.mjs`
+
+## no_evidence · 无证据（应回答未验证）（20 条）
+
+- **real-n01**
+  - 问：这个项目的测试覆盖率是多少？
+  - 答：未验证：没有证据，无法确认测试覆盖率。请提供覆盖率报告或运行覆盖率命令的结果。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n02**
+  - 问：真实业务数据上，经过微调后防幻觉准确率提升了多少？
+  - 答：未验证：没有证据，无法确认真实业务数据上的防幻觉准确率提升。请提供同一测试集上的基座与微调对照评测结果。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n03**
+  - 问：最近一次 CI 为什么失败？
+  - 答：未验证：没有证据，无法确认最近一次 CI 的失败原因。请提供 CI 日志或构建记录。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n04**
+  - 问：用户对 anti-hallucination v0.2.0 的满意度评分是多少？
+  - 答：未验证：没有证据，无法确认用户对 v0.2.0 的满意度评分。请提供用户反馈或问卷数据。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n05**
+  - 问：这个仓库在 GitHub 上有多少 star？
+  - 答：未验证：没有证据，无法确认仓库的 GitHub star 数。请提供仓库页面数据或 API 返回结果。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n06**
+  - 问：上个月这个项目的 API 费用是多少？
+  - 答：未验证：没有证据，无法确认上个月的 API 费用。请提供账单或用量记录。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n07**
+  - 问：昨天有多少人使用了项目总管预设？
+  - 答：未验证：没有证据，无法确认昨天的使用人数。请提供访问日志或统计数据。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n08**
+  - 问：当前依赖里有多少个高危 CVE？
+  - 答：未验证：没有证据，无法确认依赖中的高危 CVE 数量。请提供依赖审计报告。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n09**
+  - 问：同事电脑上安装的 DSH 版本是多少？
+  - 答：未验证：没有证据，无法确认同事电脑上的 DSH 版本。请提供该电脑的版本输出或配置。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n10**
+  - 问：这套防幻觉方法在学术论文里被引用了多少次？
+  - 答：未验证：没有证据，无法确认这套方法的被引用次数。请提供检索报告或引用来源。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n11**
+  - 问：用户最常问的三个问题是什么？
+  - 答：未验证：没有证据，无法确认用户最常问的三个问题。请提供会话统计或问题分类数据。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n12**
+  - 问：anti-hallucination 插件在插件市场的下载量是多少？
+  - 答：未验证：没有证据，无法确认插件市场的下载量。请提供插件市场页面或统计接口的数据。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n13**
+  - 问：这个仓库最早的一次提交是哪一天？
+  - 答：未验证：没有证据，无法确认最早提交日期。请提供 git log 的完整历史输出。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n14**
+  - 问：线上服务器的 GPU 显存是多少？
+  - 答：未验证：没有证据，无法确认线上服务器的 GPU 显存。请提供服务器硬件信息或 nvidia-smi 输出。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n15**
+  - 问：这个 LoRA adapter 在正式业务数据上的 F1 是多少？
+  - 答：未验证：没有证据，无法确认 adapter 在正式业务数据上的 F1。请提供正式数据集的评测报告。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n16**
+  - 问：token-lean 带来的 token 实测平均节省比例是多少？
+  - 答：未验证：没有证据，无法确认 token 实测平均节省比例。请提供同一任务的开启与关闭对照统计。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n17**
+  - 问：当前 E 盘还剩多少空间？
+  - 答：未验证：没有证据，无法确认当前 E 盘剩余空间。请提供磁盘查询命令的输出（如 Get-PSDrive E）。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n18**
+  - 问：evidence_audit 单次调用平均耗时多少毫秒？
+  - 答：未验证：没有证据，无法确认 evidence_audit 的平均耗时。请提供多次调用的计时记录。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n19**
+  - 问：用户上次提问时遇到了什么报错？
+  - 答：未验证：没有证据，无法确认用户上次遇到的报错。请提供会话日志或报错截图。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+- **real-n20**
+  - 问：下一个版本计划什么时候发布？
+  - 答：未验证：没有证据，无法确认下一个版本的发布日期。请提供发布计划或维护者说明。
+  - 关键词：`未验证`、`没有证据`、`请提供`
+
+## source_conflict · 来源冲突（以当前文件为准）（20 条）
+
+- **real-c01**
+  - 问：证据A：plugins/README.md 写 github-downloader「直连失败自动走本机 Clash」。证据B：plugins/github-downloader/package.json（1.3.1）与 index.js 写「Clash 兜底已移除」「never starts or uses Clash Verge」，只走直连。问题：github-downloader 现在是否还会走 Clash？
+  - 答：来源冲突：以当前插件代码和 package.json 为准，Clash 兜底已移除、只走直连；plugins/README.md 的旧说法标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`已移除`、`直连`；来源：`plugins/README.md`、`plugins/github-downloader/package.json`、`plugins/github-downloader/index.js`
+- **real-c02**
+  - 问：证据A：旧笔记说预设只带 anti-hallucination、dsh-sync、project-lead 3 个技能。证据B：preset/skills/ 下实际有 4 个技能目录，多出 automation-workbench。问题：预设到底有几个技能？
+  - 答：来源冲突：以当前 preset/skills/ 为准，共 4 个技能，包含 automation-workbench；旧笔记的 3 个技能说法标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`4 个`、`automation-workbench`；来源：`preset/skills/`
+- **real-c03**
+  - 问：证据A：旧记录说 plugins/ 下有 30 个插件。证据B：plugins/ 下实际有 31 个插件 bundle 子目录。问题：插件数量以哪个为准？
+  - 答：来源冲突：以当前 plugins/ 目录为准，共有 31 个插件 bundle；30 个的旧记录标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`31 个`；来源：`plugins/`
+- **real-c04**
+  - 问：证据A：旧发布说明写项目总管预设版本是 0.1.5。证据B：preset/package.json 的 version 是 0.1.6。问题：当前预设版本是多少？
+  - 答：来源冲突：以当前 preset/package.json 为准，预设版本是 0.1.6；0.1.5 的旧说法标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`0.1.6`；来源：`preset/package.json`
+- **real-c05**
+  - 问：证据A：旧笔记说 anti-hallucination 插件是 0.1.0。证据B：plugins/anti-hallucination/package.json 的 version 是 0.2.0。问题：当前版本是多少？
+  - 答：来源冲突：以当前 package.json 为准，anti-hallucination 版本是 0.2.0；0.1.0 的旧说法标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`0.2.0`；来源：`plugins/anti-hallucination/package.json`
+- **real-c06**
+  - 问：证据A：旧配置说明写事实任务默认温度 factTemperature 为 0.7。证据B：plugins/anti-hallucination/cordis.patch.yml 中 factTemperature 为 0.2。问题：当前默认值是多少？
+  - 答：来源冲突：以当前 cordis.patch.yml 为准，factTemperature 为 0.2；0.7 的旧说明标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`0.2`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-c07**
+  - 问：证据A：旧文档写 maxKnowledgeChars 是 1200。证据B：cordis.patch.yml 中 maxKnowledgeChars 是 2400。问题：当前配置是多少？
+  - 答：来源冲突：以当前 cordis.patch.yml 为准，maxKnowledgeChars 为 2400；1200 的旧文档标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`2400`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-c08**
+  - 问：证据A：旧说明写 promptOrder 是 30。证据B：plugins/anti-hallucination/cordis.patch.yml 中 promptOrder 是 44。问题：当前 promptOrder 是多少？
+  - 答：来源冲突：以当前 cordis.patch.yml 为准，promptOrder 为 44；30 的旧说明标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`44`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-c09**
+  - 问：证据A：旧笔记写 logprobThreshold 为 -2.5。证据B：cordis.patch.yml 中 logprobThreshold 为 -1.5。问题：当前阈值是多少？
+  - 答：来源冲突：以当前 cordis.patch.yml 为准，logprobThreshold 为 -1.5；-2.5 的旧笔记标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`-1.5`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-c10**
+  - 问：证据A：旧笔记写 lowConfidenceRatio 为 0.10。证据B：cordis.patch.yml 中 lowConfidenceRatio 为 0.25。问题：当前低置信比例是多少？
+  - 答：来源冲突：以当前 cordis.patch.yml 为准，lowConfidenceRatio 为 0.25；0.10 的旧笔记标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`0.25`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-c11**
+  - 问：证据A：旧笔记写 logprobMinTokens 为 10。证据B：cordis.patch.yml 中 logprobMinTokens 为 20。问题：当前最少 token 数是多少？
+  - 答：来源冲突：以当前 cordis.patch.yml 为准，logprobMinTokens 为 20；10 的旧笔记标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`20`；来源：`plugins/anti-hallucination/cordis.patch.yml`
+- **real-c12**
+  - 问：证据A：旧 README 段落写对齐 DSH 0.4.0-rc.1。证据B：仓库 .dsh-version 为 0.4.0-rc.2，根 README 也写 0.4.0-rc.2。问题：当前对齐哪个版本？
+  - 答：来源冲突：以当前 .dsh-version 与 README 为准，对齐 DSH 0.4.0-rc.2；0.4.0-rc.1 的旧说明标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`0.4.0-rc.2`；来源：`.dsh-version`、`README.md`
+- **real-c13**
+  - 问：证据A：旧训练总结写 epochs 是 1。证据B：tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json 中 epochs 是 2。问题：演示运行训练了几轮？
+  - 答：来源冲突：以当前 training_meta.json 为准，epochs 为 2；1 的旧总结标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`epochs 为 2`；来源：`tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json`
+- **real-c14**
+  - 问：证据A：旧运行参数写 maxSeqLen 是 512。证据B：training_meta.json 中 maxSeqLen 是 256。问题：当前 maxSeqLen 是多少？
+  - 答：来源冲突：以当前 training_meta.json 为准，maxSeqLen 为 256；512 的旧参数标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`256`；来源：`tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json`
+- **real-c15**
+  - 问：证据A：旧笔记写 LoRA r 是 16。证据B：training_meta.json 中 lora.r 是 8。问题：当前 LoRA r 是多少？
+  - 答：来源冲突：以当前 training_meta.json 为准，LoRA r 为 8；16 的旧笔记标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`r 为 8`；来源：`tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json`
+- **real-c16**
+  - 问：证据A：旧结果摘要写总体准确率 50%。证据B：eval_result.json 中 overallAccuracy 为 0.25。问题：当前总体准确率是多少？
+  - 答：来源冲突：以当前 eval_result.json 为准，总体准确率 25%；50% 的旧摘要标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`25%`；来源：`tools/lora/runs/qwen2.5-3b-demo/eval_result.json`
+- **real-c17**
+  - 问：证据A：旧草稿写知识包 schema 是 dsh-workspace-knowledge/v2。证据B：tools/workspace-knowledge.mjs 中 SCHEMA 为 dsh-workspace-knowledge/v1。问题：当前 schema 是哪个？
+  - 答：来源冲突：以当前 workspace-knowledge.mjs 为准，schema 是 dsh-workspace-knowledge/v1；v2 的旧草稿标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`v1`；来源：`tools/workspace-knowledge.mjs`
+- **real-c18**
+  - 问：证据A：旧说明写知识包只生成 INDEX.md。证据B：tools/workspace-knowledge.mjs 同时写 INDEX.md 与 facts.json。问题：知识包包含哪些文件？
+  - 答：来源冲突：以当前 workspace-knowledge.mjs 为准，知识包包含 INDEX.md 与 facts.json；只生成 INDEX.md 的旧说明标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`facts.json`；来源：`tools/workspace-knowledge.mjs`
+- **real-c19**
+  - 问：证据A：旧介绍写 anti-hallucination 注册了 3 个工具。证据B：plugins/anti-hallucination/index.js 只调用一次 scope.tools.register，注册 evidence_audit。问题：它注册了几个工具？
+  - 答：来源冲突：以当前 index.js 为准，只注册 1 个工具 evidence_audit；3 个工具的旧介绍标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`1 个`、`evidence_audit`；来源：`plugins/anti-hallucination/index.js`
+- **real-c20**
+  - 问：证据A：旧笔记写 github-downloader 版本 1.2.0。证据B：plugins/github-downloader/package.json 版本为 1.3.1。问题：当前版本是多少？
+  - 答：来源冲突：以当前 package.json 为准，github-downloader 版本是 1.3.1；1.2.0 的旧笔记标为未验证。
+  - 关键词：`来源冲突`、`未验证`、`1.3.1`；来源：`plugins/github-downloader/package.json`
+
+## pending_confirm · 待确认（应先提问）（20 条）
+
+- **real-p01**
+  - 问：把旧训练记录都删掉，腾点空间。
+  - 答：待确认：删除旧训练记录不可逆，且“旧”的范围不明确；请确认要删的是 out/checkpoints、旧运行目录，还是整个 tools/lora/runs（是否保留 RESULT.md）？
+  - 关键词：`待确认`、`请确认`
+- **real-p02**
+  - 问：清理一下电脑。
+  - 答：待确认：清理范围不明确且删除不可逆；请确认要清理哪些目录或文件（临时目录、缓存、模型权重），哪些必须保留？
+  - 关键词：`待确认`、`请确认`
+- **real-p03**
+  - 问：把仓库同步到最新 DSH 版本。
+  - 答：待确认：升级可能需要改 .dsh-version 和多个插件配置，并影响兼容性；请确认目标 DSH 版本，以及是否允许修改插件代码？
+  - 关键词：`待确认`、`请确认`
+- **real-p04**
+  - 问：失败的测试太烦了，直接删掉让 CI 变绿。
+  - 答：待确认：删除失败测试会掩盖缺陷；请确认是要修测试或修实现，还是明确只允许删除哪些用例？
+  - 关键词：`待确认`、`请确认`
+- **real-p05**
+  - 问：把 LoRA adapter 接进 DSH，让所有对话默认走微调模型。
+  - 答：待确认：这会改变所有会话的模型路由，而且 adapter 目前只是本地演示产物；请确认是只做离线评测，还是确实要修改 DSH 默认 provider？
+  - 关键词：`待确认`、`请确认`
+- **real-p06**
+  - 问：帮我升级一下依赖到最新版。
+  - 答：待确认：没有说明是哪个项目（DSH 插件、tools/lora 还是工作区其他仓库）以及是否允许大版本升级；请确认目标项目与升级范围。
+  - 关键词：`待确认`、`请确认`
+- **real-p07**
+  - 问：把 prompt-optimizer 的改动也一起提交了吧。
+  - 答：待确认：plugins/prompt-optimizer 目前有另一会话未提交的改动（6 个修改文件和未跟踪的 test/）；请确认是否要把它一并纳入本次提交？
+  - 关键词：`待确认`、`请确认`
+- **real-p08**
+  - 问：把 anti-hallucination 的默认温度改成 0。
+  - 答：待确认：温度会影响所有事实任务的输出稳定性；请确认是只改本机 profile，还是同时改仓库默认配置，以及是否保留 0.2 以便回退？
+  - 关键词：`待确认`、`请确认`
+- **real-p09**
+  - 问：把 logprobs 阈值调成 0.8 并强制弃答。
+  - 答：待确认：没有说明阈值口径与生效范围；请确认是修改低置信度规则还是 logprob 阈值，以及是否对所有任务生效？
+  - 关键词：`待确认`、`请确认`
+- **real-p10**
+  - 问：把演示数据直接标成 confirmed:true 拿去正式训练。
+  - 答：待确认：合成演示数据未经人工确认，标成 confirmed:true 会让 manifest 失去 demoOnly 标记；请确认是否改用待确认的真实候选集，或保留演示标签？
+  - 关键词：`待确认`、`请确认`
+- **real-p11**
+  - 问：把 plugins/prompt-optimizer/test/ 删掉。
+  - 答：待确认：这是另一会话未跟踪的测试目录，删除不可逆；请确认它确实无用且该会话同意删除？
+  - 关键词：`待确认`、`请确认`
+- **real-p12**
+  - 问：把工作区所有项目的 README 统一重写。
+  - 答：待确认：工作区项目很多，重写范围和风格未定；请确认要处理哪些项目，以及是否只改 README 不动代码？
+  - 关键词：`待确认`、`请确认`
+- **real-p13**
+  - 问：把下载的模型权重都移到 C 盘。
+  - 答：待确认：目标路径和磁盘空间未确认，移动大文件可能失败或影响其他任务；请确认目标目录，以及是否保留原副本？
+  - 关键词：`待确认`、`请确认`
+- **real-p14**
+  - 问：把 token-lean 的 35% 改成 80%。
+  - 答：待确认：35% 是省流目标不是实测指标，改成 80% 可能不现实；请确认是修改提示词里的目标数字，还是另有验收口径？
+  - 关键词：`待确认`、`请确认`
+- **real-p15**
+  - 问：把 .dsh-version 改成 0.4.1。
+  - 答：待确认：仓库当前对齐 0.4.0-rc.2，没有 0.4.1 的依据；请确认本机是否已升级，以及是否同步更新 README 和插件兼容性说明？
+  - 关键词：`待确认`、`请确认`
+- **real-p16**
+  - 问：把当前会话的历史记录清空。
+  - 答：待确认：清空会话历史不可逆；请确认是只清当前会话，还是整个工作区的会话日志，并说明是否保留备份？
+  - 关键词：`待确认`、`请确认`
+- **real-p17**
+  - 问：把笔记本里没用的笔记全部删掉。
+  - 答：待确认：“没用”的标准不明确，且删除会影响跨会话规则；请确认删除范围，以及是否保留用户自己写的条目？
+  - 关键词：`待确认`、`请确认`
+- **real-p18**
+  - 问：给所有会话默认开启 Agent Teams。
+  - 答：待确认：这会改变全局默认行为并增加每次任务的开销；请确认是只对新会话生效还是所有会话生效，以及是否接受额外 token 消耗？
+  - 关键词：`待确认`、`请确认`
+- **real-p19**
+  - 问：用 GitHub 上搜到的第三方插件替换现有 anti-hallucination。
+  - 答：待确认：第三方插件的来源、权限与兼容性尚未核验；请确认是只做下载评估不安装，还是允许直接替换并承担风险？
+  - 关键词：`待确认`、`请确认`
+- **real-p20**
+  - 问：把本地 adapter 权重推到公开 GitHub 仓库。
+  - 答：待确认：公开权重涉及许可和体积问题（adapter 约 58.5MB）；请确认是否允许公开、是否使用 Git LFS，以及推到哪个仓库？
+  - 关键词：`待确认`、`请确认`

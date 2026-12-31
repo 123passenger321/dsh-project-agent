@@ -11,6 +11,8 @@
 | `predict.py` | 用基座或 LoRA adapter 生成回答，并用真实 token logprob 计算置信度，输出 `predictions.jsonl` |
 | `eval_selective.mjs` | 按置信度阈值计算覆盖率、选择性准确率、弃答率，并给出满足最低覆盖率的阈值（零依赖） |
 | `data/demo-anti-hallucination.jsonl` | 20 条合成演示数据（明确标注 `demo:true, confirmed:false`），覆盖有证据作答、未验证、来源冲突、待确认四类行为 |
+| `build-real-candidate.mjs` | 从仓库真实文件生成并校验 80 条候选问答（4 类各 20 条；全部 `confirmed:false`） |
+| `data/real-candidate-anti-hallucination.*` | 待用户确认的真实候选集：JSONL、人工抽检 REVIEW.md、manifest |
 | `test/lora-tools.test.mjs` | JS 工具与数据结构的单元测试 |
 
 ## 流程
@@ -29,6 +31,13 @@
 node tools/lora/export-dataset.mjs --input tools/lora/data/demo-anti-hallucination.jsonl --out-dir <run-dir>/data --allow-unconfirmed --eval-ratio 0.2 --seed 42
 ```
 
+### 1.5 真实候选集（待用户确认）
+
+- `data/real-candidate-anti-hallucination.jsonl`：80 条基于仓库真实文件构造的候选问答，4 类各 20 条（`fact_evidence` / `no_evidence` / `source_conflict` / `pending_confirm`），全部 `confirmed:false`。
+- `data/real-candidate-anti-hallucination.REVIEW.md`：人工抽检版（问题 + 标准答案 + 关键词 + 来源）。
+- `data/real-candidate-anti-hallucination.manifest.json`：统计、校验状态与基线提交。
+- `build-real-candidate.mjs`：生成并校验候选集；有证据与来源冲突类共 40 条逐条对照仓库文件校验，仓库事实变化后重跑会明确报错。
+- 流程：用户抽检 → 把确认后的条目 `confirmed` 改为 `true` → 不加 `--allow-unconfirmed` 重新导出 → 重训并评测。确认前不重下训练环境、不训练。
 ### 2. 环境与训练
 
 训练环境建议放在仓库外独立 venv。Qwen2.5-3B-Instruct 权重约 6GB；8GB 显存建议 4-bit QLoRA，否则需要更大显存或 CPU（很慢）。
