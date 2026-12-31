@@ -4,20 +4,21 @@
 
 | 目录 | 是什么 | 给谁 |
 |---|---|---|
-| [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置创造模式（cordis）之上固化一整套项目工作方式，附带 `project-lead` 与 `dsh-sync`（DSH 升级自动同步）技能 | 想让 DSH 当项目总管的人 |
-| [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（30 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板/可离线复现）、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
-| [`tools/`](tools/README.md) | **DSH 升级自动同步工具** `dsh-sync.mjs`：DSH 出新版后自动重建预设、跟进依赖与文档并校验 | 维护本仓库 / 想一键跟上 DSH 新版的人 |
+| [`preset/`](preset/README.md) | **项目总管** agent 预设：在内置创造模式（cordis）之上固化一整套项目工作方式，附带 `project-lead`、`dsh-sync`（DSH 升级自动同步）与 `anti-hallucination`（防幻觉/证据核验）技能 | 想让 DSH 当项目总管的人 |
+| [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（31 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、抗幻觉闸门、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板/可离线复现）、桌面 AI 桥、界面增强等 | 想把自己整套自动化工作方式装进 DSH 的人（按需装） |
+| [`tools/`](tools/README.md) | **DSH 升级自动同步工具** `dsh-sync.mjs`（DSH 出新版后自动重建预设、跟进依赖与文档并校验）与工作区知识包脚本 `workspace-knowledge.mjs` | 维护本仓库 / 想一键跟上 DSH 新版的人 |
 
 三部分互不依赖，可以只装需要的。
 
 ## 项目总管（`preset/`）做了什么
 
-以内置创造模式（cordis）预设为基线，换上一份中文工作协议（persona）并加 `project-lead` 与 `dsh-sync` 技能：
+以内置创造模式（cordis）预设为基线，换上一份中文工作协议（persona）并加 `project-lead`、`dsh-sync` 与 `anti-hallucination` 技能：
 
 - **开工先做能力匹配**：先列出命中的 skill / 插件 / 工具 / 角色，能用现成的不手写，相关 skill 先加载；含糊决策先问，缺陷修复先自查。
 - **复杂任务默认组队**：`agent_teams_*`（按需 3–5 人，写清交付物、验收标准、写作用域）或 `subagent` / `subagent_fork` 并行；简单任务自己做。
 - **执行用当前模式工具**：互不依赖的读取/检索并行发，多步操作合并成一条命令或脚本；只看摘要，不复述长输出。
 - **独立核验、真实性优先**：结论依赖真实产物/数字/命令输出时必须取证；实现者不能兼任审查者；未验证不报通过。
+- **防幻觉与证据纪律**：常驻证据纪律（先取证、未验证要标明、不确定先自查再提问），工作区知识包 `.dsh/knowledge/INDEX.md` 自动注入；配套 `anti-hallucination` 技能与 `plugins/anti-hallucination`（证据账本 + 交付前 `evidence_audit`）。
 - **跨 AI 协同只认真实调用**：`cowork_*`、`promptbridge_*`、`qwen-client` 等要留溯源证据、必要时活体检测；不把单侧结果说成双模型结果。
 - **省 token 与交付**：短输出、精炼证据、大文件先检索/摘要、handoff 交接；`present` 交付文件 + 证据（路径/命令/退出码）+ 未验证项与风险；任务产物放独立文件夹、副产物事后清理、长期约定只记纲领进笔记本。
 - **自动化工作台**：配套 `automation-workbench` 技能，写明 `plugins/` 里自写插件的按阶段用法与「巡检与自愈流程」（插件健康检查/热重载、会话日志体检、守卫状态、定时任务核对、产物卫生、短报告格式）。

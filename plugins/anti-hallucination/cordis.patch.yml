@@ -1,0 +1,9 @@
+- insert:
+    - id: dsh-anti-hallucination
+      name: '@local/dsh-anti-hallucination'
+      config:
+        enabled: true
+        includeInPrompt: true
+        workspaceKnowledge: true
+        maxKnowledgeChars: 2400
+        promptOrder: 44

@@ -2,7 +2,7 @@
 
 DSH agent preset bundle：「项目总管」（Project Lead，preset id `project`，order 6）。
 
-以内置创造模式（cordis）预设为基线，增加一份中文工作协议（persona）、`project-lead` 技能（四张清单：开工 / 团队 / 核验 / 交付与交接）与 `dsh-sync` 技能（DSH 升级后同步本仓库），并可选挂载 `@local/cowork`。
+以内置创造模式（cordis）预设为基线，增加一份中文工作协议（persona）、`project-lead` 技能（四张清单：开工 / 团队 / 核验 / 交付与交接）、`dsh-sync` 技能（DSH 升级后同步本仓库）与 `anti-hallucination` 技能（防幻觉：证据账本、三栏交付、不确定闸门、长任务防漂移），并可选挂载 `@local/cowork`。
 
 ## 安装
 
@@ -21,6 +21,7 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 - `skills/project-lead/SKILL.md`：开工、团队、核验、交付与交接四张清单；
 - `skills/automation-workbench/SKILL.md`：自写自动化工作台（仓库 `plugins/` 插件套件：笔记本、插话、疑点雷达、各类守卫、cowork 模板等）的使用与巡检/自愈流程；
 - `skills/dsh-sync/SKILL.md`：DSH 升级后自动同步：比对当前 DSH 版本与仓库根 `.dsh-version`，运行 `<仓库根>/tools/dsh-sync.mjs` 重建预设/更新文档/校验（需从本仓库安装完整目录，`tools/` 与 `preset/` 同级）；
+- `skills/anti-hallucination/SKILL.md`：防幻觉纪律与流程（证据账本与三栏输出、不确定先查再问、工作区知识包、长任务防漂移、边界说明）；配套仓库根 `tools/workspace-knowledge.mjs` 与 `plugins/anti-hallucination`（`evidence_audit` 工具）；
 - `locale/*.json`、`docs/DETAIL.md`、`icon.svg`：插件管理器的标题、描述、详情与图标。
 
 ## 可选配套
@@ -35,6 +36,6 @@ plugin_manager({ action: 'install_bundle', target: '<本目录的绝对路径>' 
 
 ## English
 
-A configuration-only DSH agent preset bundle: **Project Lead** (`@local/dsh-project-agent`). It mirrors the built-in Creator (cordis) tool surface, adds a Chinese working protocol and the bundled `project-lead` skill (kickoff, team, verification, delivery & handoff checklists), and optionally mounts `@local/cowork` only when that package resolves in the current profile.
+A configuration-only DSH agent preset bundle: **Project Lead** (`@local/dsh-project-agent`). It mirrors the built-in Creator (cordis) tool surface, adds a Chinese working protocol and the bundled `project-lead` (kickoff, team, verification, delivery & handoff checklists) and `anti-hallucination` (evidence ledger, uncertainty gate, workspace knowledge pack, drift check) skills, and optionally mounts `@local/cowork` only when that package resolves in the current profile.
 
 License: MIT

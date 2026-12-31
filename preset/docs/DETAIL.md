@@ -5,7 +5,8 @@
 ## 功能
 
 - **项目总管人格（persona）**：`config.plugins` 里的 `persona` 前缀是一份中文工作协议，覆盖开工澄清、能力匹配、组队与写作用域、高效执行、独立审查、真实性核验、token 节制、交付与交接。
-- **project-lead 技能**：随包分发 `skills/project-lead/SKILL.md`，包含开工清单、团队清单、核验清单、交付与交接清单。preset 的 `skill-filesystem` 会把本包的 `skills/` 追加到技能目录中（与内置 dsh-doc 等技能并存）。
+- **project-lead 技能**：随包分发 `skills/project-lead/SKILL.md`，包含开工清单、团队清单、核验清单、交付与交接清单。
+- **anti-hallucination 技能**：随包分发 `skills/anti-hallucination/SKILL.md`，规定证据账本与三栏交付、不确定时先自查再提问、工作区知识包优先、长任务防漂移与能力边界。preset 的 `skill-filesystem` 会把本包的 `skills/` 追加到技能目录中（与内置 dsh-doc 等技能并存）。
 - **完整的创造模式工具面**：从内置创造模式（cordis）预设复制全部插件行（bash/pwsh 平台互斥、文件、搜索、后台任务、定时、技能、goal、planning、compaction、subagent、ask-user、todo、web、tool-cordis 运行时检查、present、插件管理、插件市场等），不改行为。
 - **可选的 cowork 工具行**：`cowork-tools` 行指向 `@local/cowork`，仅当当前 profile 能解析到该包时启用；未安装时该行被禁用，其余功能不受影响。
 
@@ -27,6 +28,7 @@
 | `persona.md` | 项目总管人格文本（与 `cordis.patch.yml` 的 `persona.prefix` 相同，便于审阅） |
 | `skills/project-lead/SKILL.md` | 四张清单技能 |
 | `skills/dsh-sync/SKILL.md` | DSH 升级后同步本仓库（调用 `tools/dsh-sync.mjs`，需完整仓库） |
+| `skills/anti-hallucination/SKILL.md` | 防幻觉纪律；配套 `tools/workspace-knowledge.mjs` 与 `plugins/anti-hallucination` |
 | `locale/zh.json`、`locale/en.json` | 插件管理器的标题、描述、详情文档路径 |
 | `docs/DETAIL.md` | 本说明 |
 | `icon.svg` | 原创图标（≤256 KB） |
@@ -55,3 +57,7 @@
 ## DSH 升级同步技能
 
 `skills/dsh-sync/SKILL.md` 告诉 agent：新会话发现本机 DSH 版本与仓库根 `.dsh-version` 不一致（或用户说 DSH 升级了）时，从技能目录向上 3 级定位仓库根，先跑 `tools/dsh-sync.mjs --check`，再运行同步并按需重载预设。只安装了 `preset/` 而缺 `tools/` 时会提示下载完整仓库，不会伪造结果。
+
+## 防幻觉技能
+
+`skills/anti-hallucination/SKILL.md` 要求：事实走证据账本（`path:line`、命令+退出码），没取证标“未验证”，交付分清「工作区事实｜推断与建议｜待确认」；不确定先自查补证，仍不确定且影响方向或不可逆再用 `ask_user_question`；长任务关键结论前重读来源防漂移，交付前用 `evidence_audit` 自检。项目事实优先看工作区知识包 `.dsh/knowledge/INDEX.md`（用仓库 `tools/workspace-knowledge.mjs` 生成），插件 `plugins/anti-hallucination` 会在存在时自动注入并维护会话证据账本。DSH 不暴露 logprobs，本机制只做可观察证据信号的工程管控，不改模型权重。

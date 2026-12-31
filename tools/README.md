@@ -26,6 +26,16 @@ node tools/dsh-sync.mjs --dsh-dir <dir>  # 指定 @deepseek-ai/dsh 包目录（�
 - 预设重建依赖内置模板的文本结构；若 DSH 改了结构，脚本会报错并跳过写入，需手动对照新版 `presets/cordis.patch.yml`。
 - 静态 API 扫描只做提示，不代表编译期检查。
 
+## workspace-knowledge.mjs — 生成工作区知识包
+
+扫描工作区关键文件（README / AGENTS / 包清单等）与少量目录概览，写入 `.dsh/knowledge/INDEX.md` 与 `facts.json`（含 sha256），供项目总管预设的 `anti-hallucination` 插件自动注入系统上下文，也供 agent 引用事实。
+
+```powershell
+node tools/workspace-knowledge.mjs --workspace <dir>   # 生成/刷新
+node tools/workspace-knowledge.mjs --print            # 只打印不写文件
+node tools/workspace-knowledge.mjs --check            # 检查是否过期（过期退出码 1）
+```
+
 ## 每周巡检（维护者可选）
 
 可在 DSH 里用 `schedule_create` 建一个每周周末的定时任务（例如 `target: new`、`RRULE:FREQ=WEEKLY;BYDAY=SU`，Asia/Shanghai 20:00）。prompt 要点：

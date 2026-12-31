@@ -1,0 +1,40 @@
+{
+  "name": "@local/dsh-anti-hallucination",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DSH 本机插件：抗幻觉闸门——常驻证据纪律、动态注入工作区知识包、记录会话工具证据，并提供 evidence_audit 交付前审计工具。",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "README.md",
+    "test/*.mjs"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "check": "node --check index.js",
+    "test": "node --test test/audit.test.mjs"
+  },
+  "keywords": [
+    "dsh",
+    "cordis",
+    "plugin",
+    "hallucination",
+    "evidence",
+    "audit"
+  ],
+  "license": "UNLICENSED"
+}
