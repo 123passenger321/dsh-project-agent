@@ -298,8 +298,8 @@ function renderHtml(records) {
     return [
       `<article class="card ${CAT_CLASS[r.category]}" data-category="${r.category}" data-id="${r.id}">`,
       `  <div class="card-head">`,
-      `    <div class="card-meta"><span class="rid">${r.id}</span><span class="chip ${CAT_CLASS[r.category]}">${SHORT_LABEL[r.category]}</span>${badge}</div>`,
-      `    <label class="mark"><input type="checkbox" data-mark="${r.id}"><span>标记需修改</span></label>`,
+      `    <div class="card-meta"><span class="rid">${r.id}</span><span class="chip ${CAT_CLASS[r.category]}">${SHORT_LABEL[r.category]}</span>${badge}<span class="badge edited" data-edited hidden>已修改</span></div>`,
+      `    <div class="card-actions"><button class="edit-btn" type="button" data-edit="${r.id}">编辑</button><label class="mark"><input type="checkbox" data-mark="${r.id}"><span>标记需修改</span></label></div>`,
       `  </div>`,
       `  <div class="question-block">`,
       `    <div class="mini">问题</div>`,
@@ -326,6 +326,7 @@ function renderHtml(records) {
 <style>
 :root { --bg:#f4f6f9; --card:#fff; --ink:#1c2533; --muted:#647084; --line:#dfe4ec; --brand:#2457d6; --ok:#0f7b4f; --okbg:#e7f6ee; --warn:#9a5b00; --warnbg:#fff4df; --purple:#5b3cc4; --purplebg:#f0ecff; --blue:#1f5fa9; --bluebg:#e8f2fd; }
 * { box-sizing: border-box; }
+[hidden] { display:none !important; }
 html { scroll-behavior: smooth; }
 body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; font-size:16px; line-height:1.65; padding-bottom:200px; }
 .wrap { max-width:980px; margin:0 auto; padding:24px 20px 40px; }
@@ -344,6 +345,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
 .badge.verified { background:var(--okbg); color:var(--ok); }
 .badge.template { background:#eef1f6; color:#4b5668; }
+.badge.edited { background:#fff0d6; color:#8a4b00; }
 .filters { position:sticky; top:0; z-index:5; background:linear-gradient(var(--bg) 80%, rgba(244,246,249,0)); padding:12px 0 8px; display:flex; gap:8px; flex-wrap:wrap; }
 .filter { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:7px 13px; font-size:14px; cursor:pointer; }
 .filter span { color:var(--muted); margin-left:3px; }
@@ -355,6 +357,8 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .card.cat-conflict { border-left-color:#7a52cc; }
 .card.cat-pending { border-left-color:#2f74c0; }
 .card.flagged { background:#fff7f5; box-shadow:0 0 0 2px #e8b4ab; }
+.card.edited { box-shadow:0 0 0 2px #f0d6a8; }
+.card.flagged.edited { box-shadow:0 0 0 2px #e8b4ab; }
 .card-head { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
 .card-meta { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
 .rid { font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-weight:700; font-size:14px; color:#334; }
@@ -364,6 +368,9 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .chip.cat-pending { background:var(--bluebg); color:var(--blue); }
 .mark { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#a3382a; background:#fff; border:1px solid #ecc8c1; border-radius:8px; padding:4px 10px; cursor:pointer; user-select:none; }
 .mark input { width:16px; height:16px; accent-color:#c0392b; cursor:pointer; }
+.card-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.edit-btn { border:1px solid #b9c8e6; background:#fff; color:var(--brand); border-radius:8px; padding:4px 10px; font-size:13px; cursor:pointer; }
+.edit-btn:hover { background:#eef3ff; }
 .mini { font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.03em; margin-bottom:3px; }
 .q { margin:0; font-size:17px; font-weight:600; }
 .given { margin-top:8px; background:#f7f8fb; border:1px dashed #d6dce7; border-radius:8px; padding:8px 12px; font-size:14px; color:#4a5568; }
@@ -372,6 +379,11 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .answer-block { margin-top:12px; border-left:4px solid #c9d4e6; background:#f8fafd; padding:10px 14px; border-radius:0 10px 10px 0; }
 .answer-block .mini { color:var(--brand); }
 .a { margin:0; font-size:17px; }
+.edit-area { display:block; width:100%; border:1px solid #8fb0ee; border-radius:8px; padding:8px 10px; font:inherit; font-size:15px; line-height:1.55; color:var(--ink); background:#fff; resize:vertical; }
+.edit-actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+.edit-actions button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:5px 12px; font-size:13px; cursor:pointer; }
+.edit-actions button.save { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:600; }
+.edit-actions button.reset { color:#a3382a; border-color:#ecc8c1; }
 .card-foot { margin-top:12px; display:flex; flex-direction:column; gap:6px; }
 .keywords { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
 .kw { background:#eef2f8; color:#43506a; border-radius:5px; padding:1px 7px; font-size:12px; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; }
@@ -404,11 +416,12 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
       <h2>你需要做什么</h2>
       <ol>
         <li><b>看：</b>逐条看「问题」和「标准答案」，判断答案对不对、是不是你认可的标准答法。</li>
-        <li><b>都满意：</b>直接在会话里回复 <span class="say">全部确认</span>。</li>
-        <li><b>有要改的：</b>勾选该卡右上角「标记需修改」；页面底部会生成编号清单，点「复制反馈清单」粘回会话即可（也可以直接报编号，如 <code>real-f03 改成…</code>）。</li>
+        <li><b>直接改：</b>哪张卡想改，就点右上角「编辑」，直接在页面上改「问题」和「标准答案」，改完点「保存」；改过的卡会显示「已修改」，刷新不丢。</li>
+        <li><b>都满意：</b>没有要改的，直接在会话里回复 <span class="say">全部确认</span>。</li>
+        <li><b>要我改别的：</b>也可以勾选卡片右上角「标记需修改」；页面底部会生成编号清单，点「复制反馈清单」粘回会话即可（粘贴的内容里也会带上你直接改好的完整问题和标准答案）。</li>
       </ol>
       <p class="hint">确认之前不会重新下载训练环境，也不会重训；确认后才开始重训（约 30–40 分钟）。</p>
-      <p class="hint">为什么只有这些题：只保留仓库里能核实的事实、新旧说法纠错、需要你确认的操作；不再硬凑 80 条，也不放生产运维类的凑数题。看不懂的卡也可以直接标需修改。</p>
+      <p class="hint">为什么只有这些题：只保留仓库里能核实的事实、新旧说法纠错、需要你确认的操作；不再硬凑 80 条，也不放生产运维类的凑数题。看不懂的卡也可以直接点「编辑」改成你认可的说法，或标记需修改。</p>
     </section>
     <div class="legend">
       <span class="badge verified">已对照仓库文件校验</span><span>有证据与来源冲突类 ${counts.fact_evidence + counts.source_conflict} 条：答案已对照当前仓库文件；冲突类直接订正有误旧说法</span>
@@ -420,14 +433,14 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 </main>
 <footer class="bar">
   <div class="bar-row">
-    <strong id="markedCount">已标记 0 条需修改</strong>
+    <strong id="markedCount">已标记 0 条需修改 · 已直接修改 0 条</strong>
     <div class="bar-actions">
-      <button id="clearMarks" class="ghost" type="button">清空标记</button>
+      <button id="clearMarks" class="ghost" type="button">清空标记与修改</button>
       <button id="copyFeedback" class="primary" type="button">复制反馈清单</button>
     </div>
   </div>
   <textarea id="feedback" readonly rows="2"></textarea>
-  <p class="bar-hint">没有勾选时反馈文本是“全部确认”。勾选状态保存在本机浏览器，刷新不丢。</p>
+  <p class="bar-hint">没有勾选也没有直接修改时，反馈文本是“全部确认”。勾选和修改都保存在本机浏览器，刷新不丢。</p>
 </footer>
 <script>
 (function () {
@@ -440,26 +453,155 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
       cards.forEach(function (c) { c.hidden = f !== "all" && c.getAttribute("data-category") !== f; });
     });
   });
-  var KEY = "dsh-real-candidate-review-v1";
+  var MARKS_KEY = "dsh-real-candidate-review-v1";
+  var EDITS_KEY = "dsh-real-candidate-review-edits-v1";
+  var NL = String.fromCharCode(10);
+  var TOTAL = ${records.length};
   var marks = new Set();
-  try { marks = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(Array.from(marks).sort())); } catch (e) {} }
+  var edits = {};
+  try { var savedMarks = JSON.parse(localStorage.getItem(MARKS_KEY) || "[]"); if (Array.isArray(savedMarks)) marks = new Set(savedMarks); } catch (e) {}
+  try { var savedEdits = JSON.parse(localStorage.getItem(EDITS_KEY) || "{}"); if (savedEdits && typeof savedEdits === "object") edits = savedEdits; } catch (e) {}
+  var originals = {};
+  cards.forEach(function (card) {
+    var id = card.getAttribute("data-id");
+    var givenItems = Array.prototype.slice.call(card.querySelectorAll(".given li")).map(function (li) { return li.textContent; });
+    originals[id] = {
+      q: card.querySelector(".q").textContent,
+      a: card.querySelector(".a").textContent,
+      evidence: givenItems.join(NL)
+    };
+  });
+  function getCard(id) {
+    for (var i = 0; i < cards.length; i++) if (cards[i].getAttribute("data-id") === id) return cards[i];
+    return null;
+  }
+  function hasEdit(id) { return Object.prototype.hasOwnProperty.call(edits, id); }
+  function save() {
+    try {
+      localStorage.setItem(MARKS_KEY, JSON.stringify(Array.from(marks).sort()));
+      localStorage.setItem(EDITS_KEY, JSON.stringify(edits));
+    } catch (e) {}
+  }
+  function applyEdit(id) {
+    var card = getCard(id);
+    if (!card) return;
+    var ed = edits[id];
+    card.querySelector(".q").textContent = ed && typeof ed.q === "string" ? ed.q : originals[id].q;
+    card.querySelector(".a").textContent = ed && typeof ed.a === "string" ? ed.a : originals[id].a;
+  }
+  function applyAllEdits() { cards.forEach(function (card) { applyEdit(card.getAttribute("data-id")); }); }
   var feedback = document.getElementById("feedback");
   var countEl = document.getElementById("markedCount");
   var copyBtn = document.getElementById("copyFeedback");
   function refresh() {
-    var boxes = Array.prototype.slice.call(document.querySelectorAll("[data-mark]"));
-    boxes.forEach(function (cb) {
+    Array.prototype.slice.call(document.querySelectorAll("[data-mark]")).forEach(function (cb) {
       var id = cb.getAttribute("data-mark");
       cb.checked = marks.has(id);
       var card = cb.closest(".card");
       if (card) card.classList.toggle("flagged", cb.checked);
     });
+    cards.forEach(function (card) {
+      var id = card.getAttribute("data-id");
+      var ed = hasEdit(id);
+      card.classList.toggle("edited", ed);
+      var badge = card.querySelector("[data-edited]");
+      if (badge) badge.hidden = !ed;
+      var btn = card.querySelector("[data-edit]");
+      if (btn && card.getAttribute("data-editing") !== "1") {
+        btn.hidden = false;
+        btn.textContent = ed ? "再编辑" : "编辑";
+      }
+    });
     var ids = Array.from(marks).sort();
-    countEl.textContent = "已标记 " + ids.length + " 条需修改";
-    var nl = String.fromCharCode(10);
-    feedback.value = ids.length ? "需要修改/删除的条目：" + nl + ids.join(nl) : "全部确认（${records.length} 条都可作为正式训练数据）";
+    var editIds = Object.keys(edits).filter(function (id) { return !!getCard(id); }).sort();
+    countEl.textContent = "已标记 " + ids.length + " 条需修改 · 已直接修改 " + editIds.length + " 条";
+    var parts = [];
+    if (ids.length) parts.push("需要修改/删除的条目：" + NL + ids.join(NL));
+    if (editIds.length) {
+      var lines = ["以下条目我已在页面直接修改（修改后的完整内容）："];
+      editIds.forEach(function (id) {
+        var ed = edits[id];
+        lines.push("");
+        lines.push(id + "：");
+        var evidence = originals[id] ? originals[id].evidence : "";
+        if (evidence) evidence.split(NL).forEach(function (x) { lines.push(x); });
+        lines.push("问题：" + ed.q);
+        lines.push("标准答案：" + ed.a);
+      });
+      parts.push(lines.join(NL));
+    }
+    feedback.value = parts.length ? parts.join(NL + NL) : "全部确认（" + TOTAL + " 条都可作为正式训练数据）";
     save();
+  }
+  function endEdit(card) {
+    Array.prototype.slice.call(card.querySelectorAll(".edit-area, .edit-actions")).forEach(function (el) { el.remove(); });
+    card.querySelector(".q").hidden = false;
+    card.querySelector(".a").hidden = false;
+    card.removeAttribute("data-editing");
+    var btn = card.querySelector("[data-edit]");
+    if (btn) btn.hidden = false;
+  }
+  function startEdit(id) {
+    var card = getCard(id);
+    if (!card || card.getAttribute("data-editing") === "1") return;
+    card.setAttribute("data-editing", "1");
+    var qEl = card.querySelector(".q");
+    var aEl = card.querySelector(".a");
+    var editBtn = card.querySelector("[data-edit]");
+    if (editBtn) editBtn.hidden = true;
+    qEl.hidden = true;
+    aEl.hidden = true;
+    var qArea = document.createElement("textarea");
+    qArea.className = "edit-area q-edit";
+    qArea.rows = 3;
+    qArea.value = qEl.textContent;
+    var aArea = document.createElement("textarea");
+    aArea.className = "edit-area a-edit";
+    aArea.rows = 3;
+    aArea.value = aEl.textContent;
+    qEl.parentNode.insertBefore(qArea, qEl.nextSibling);
+    aEl.parentNode.insertBefore(aArea, aEl.nextSibling);
+    var actions = document.createElement("div");
+    actions.className = "edit-actions";
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "save";
+    saveBtn.textContent = "保存";
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.textContent = "取消";
+    actions.appendChild(saveBtn);
+    actions.appendChild(cancelBtn);
+    if (hasEdit(id)) {
+      var resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "reset";
+      resetBtn.textContent = "还原原文";
+      actions.appendChild(resetBtn);
+      resetBtn.addEventListener("click", function () {
+        delete edits[id];
+        endEdit(card);
+        applyEdit(id);
+        refresh();
+      });
+    }
+    aArea.parentNode.appendChild(actions);
+    saveBtn.addEventListener("click", function () {
+      var qVal = qArea.value.trim();
+      var aVal = aArea.value.trim();
+      if (!qVal || !aVal) { alert("问题和标准答案不能为空"); return; }
+      if (qVal === originals[id].q && aVal === originals[id].a) delete edits[id];
+      else edits[id] = { q: qVal, a: aVal };
+      endEdit(card);
+      applyEdit(id);
+      refresh();
+    });
+    cancelBtn.addEventListener("click", function () {
+      endEdit(card);
+      applyEdit(id);
+      refresh();
+    });
+    qArea.focus();
   }
   Array.prototype.slice.call(document.querySelectorAll("[data-mark]")).forEach(function (cb) {
     cb.addEventListener("change", function () {
@@ -468,7 +610,16 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
       refresh();
     });
   });
-  document.getElementById("clearMarks").addEventListener("click", function () { marks.clear(); refresh(); });
+  Array.prototype.slice.call(document.querySelectorAll("[data-edit]")).forEach(function (btn) {
+    btn.addEventListener("click", function () { startEdit(btn.getAttribute("data-edit")); });
+  });
+  document.getElementById("clearMarks").addEventListener("click", function () {
+    cards.forEach(function (card) { if (card.getAttribute("data-editing") === "1") endEdit(card); });
+    marks.clear();
+    edits = {};
+    applyAllEdits();
+    refresh();
+  });
   copyBtn.addEventListener("click", function () {
     feedback.select();
     var done = function () { copyBtn.textContent = "已复制"; setTimeout(function () { copyBtn.textContent = "复制反馈清单"; }, 1500); };
@@ -476,6 +627,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
       navigator.clipboard.writeText(feedback.value).then(done).catch(function () { try { document.execCommand("copy"); done(); } catch (e) {} });
     } else { try { document.execCommand("copy"); done(); } catch (e) {} }
   });
+  applyAllEdits();
   refresh();
 })();
 </script>
@@ -514,7 +666,7 @@ const candidateManifest = {
   notes: [
     '所有条目 confirmed:false；export-dataset.mjs 默认只收 confirmed:true，因此当前不会被当作正式训练数据。',
     '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；已移除无证据类题库，避免硬凑无意义问题。',
-    '用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；确认后再把 confirmed 改为 true 并重新导出、重训。',
+    '用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；可在页面上直接点「编辑」修改问题/标准答案（保存在本机浏览器 localStorage），或勾选「标记需修改」复制反馈；确认后再把 confirmed 改为 true 并重新导出、重训。',
   ],
 }
 fs.writeFileSync(manifestPath, JSON.stringify(candidateManifest, null, 2) + '\n', 'utf8')

@@ -3,7 +3,7 @@
 - **给人看的抽检页**：[`real-candidate-anti-hallucination.REVIEW.html`](real-candidate-anti-hallucination.REVIEW.html)
 - 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看；共 60 条）
 - 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。
-- 事实基线：仓库提交 `586e134` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
+- 事实基线：仓库提交 `faa01fb` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
 - 生成脚本：`tools/lora/build-real-candidate.mjs`
 - 清单：`real-candidate-anti-hallucination.manifest.json`
 

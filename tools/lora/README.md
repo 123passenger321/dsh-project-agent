@@ -33,7 +33,7 @@ node tools/lora/export-dataset.mjs --input tools/lora/data/demo-anti-hallucinati
 
 ### 1.5 真实候选集（待用户确认）
 
-- **人工抽检页（只看这个）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 60 条卡片，顶部写明要做什么；可分类筛选、勾选「需修改」并一键复制反馈清单；无外部依赖，直接打开即可。
+- **人工抽检页（只看这个）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 60 条卡片，顶部写明要做什么；可分类筛选，也可点卡片右上角「编辑」直接修改问题/标准答案（保存到本机浏览器、刷新不丢），或勾选「需修改」并一键复制反馈清单；无外部依赖，直接打开即可。
 - `data/real-candidate-anti-hallucination.jsonl`：机器格式（训练脚本用，不用人工看）；60 条，3 类各 20 条（有证据作答 / 来源冲突 / 待确认），全部 `confirmed:false`。
 - `data/real-candidate-anti-hallucination.REVIEW.md`：纯文本备份版（与 HTML 内容一致）。
 - 问题口径：来源冲突类以当前仓库文件为准，直接指出旧说法有误并给出订正；早期没有真实“缺证据”案例，因此不再硬凑 20 条无证据题（原生产运维类凑数题已全部删除）。
