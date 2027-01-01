@@ -110,3 +110,8 @@ node tools/lora/eval_selective.mjs \
 - 只作用于本地 Qwen2.5-3B；DSH 云端 `deepseek-account` 模型无法用本地 LoRA 修改，adapter 也未接入 DSH 推理链路。
 - 置信度阈值在这个 adapter 上未带来选择性收益；要谈“解决幻觉”，下一步应先扩大已确认数据、改进 rubric（把语义订正与关键词格式分开评）、再做校准。
 - `out/adapter/` 与 `out/checkpoints/` 体积大/机器相关，已在 `.gitignore` 忽略；本地保留 adapter，临时下载的基座模型与 venv 已清理。
+
+## 后续语义复评与 v2（2027-01-02 补记）
+
+- strict 口径会把语义正确但缺协议词的回答判错。用 `score_semantic.mjs` 复评本 run 的 12 条：adapter strict 7/12、**semantic 9/12**（事实 2/3、来源冲突 6/6、待确认 1/3）；基座 strict 0/12、semantic 6/12。待确认类虽然 3/3 过 strict，但只有 1/3 达到语义范围要求，strict 高估了质量。
+- 后续 5 折 OOF（60 条）结果见 [`../qwen2.5-3b-real-v2/RESULT.md`](../qwen2.5-3b-real-v2/RESULT.md)：OOF semantic 45/60；事实 12/20（相对基座 12/20 无净提升）、来源冲突 18/20、待确认 15/20。

@@ -1,0 +1,334 @@
+{
+  "schema": "dsh-lora-pilot-summary/v1",
+  "evalSplit": "tools/lora/runs/qwen2.5-3b-real-v1/data/eval.jsonl (12 rows)",
+  "baseMaxNewTokens": 96,
+  "note": "Pilots were run on the v1 12-row eval split with max-new-tokens 128; D selected for CV. Semantic rubric unchanged.",
+  "configs": {
+    "v1": {
+      "epochs": 3,
+      "lora": {
+        "r": 8,
+        "alpha": 16,
+        "dropout": 0.05
+      },
+      "maxNewTokens": 96,
+      "strict": 0.5833,
+      "semantic": 0.75,
+      "byCategory": {
+        "source_conflict": {
+          "total": 6,
+          "strictCorrect": 3,
+          "semanticCorrect": 6
+        },
+        "pending_confirm": {
+          "total": 3,
+          "strictCorrect": 3,
+          "semanticCorrect": 1
+        },
+        "fact_evidence": {
+          "total": 3,
+          "strictCorrect": 1,
+          "semanticCorrect": 2
+        }
+      },
+      "semanticFailed": [
+        {
+          "id": "real-p08",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-p01",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-f18",
+          "category": "fact_evidence",
+          "failed": [
+            "fact:不确定闸门",
+            "fact:证据账本与三栏输出",
+            "fact:工作区知识包",
+            "fact:长任务防漂移",
+            "fact:工程配套",
+            "fact:边界"
+          ]
+        }
+      ],
+      "calibrationSemantic": {
+        "ece": 0.2364,
+        "brier": 0.1383,
+        "meanConfidence": 0.7657
+      },
+      "selectiveSemantic": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "threshold": 0.9163,
+          "selectiveAccuracy": 1
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "threshold": 0.5735,
+          "selectiveAccuracy": 0.8889
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9167,
+          "threshold": 0.4207,
+          "selectiveAccuracy": 0.7273
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "threshold": 0.3737,
+          "selectiveAccuracy": 0.75
+        }
+      ]
+    },
+    "B_r8_6ep": {
+      "epochs": 6,
+      "lora": {
+        "r": 8,
+        "alpha": 16,
+        "dropout": 0.05
+      },
+      "maxNewTokens": 128,
+      "strict": 0.8333,
+      "semantic": 0.75,
+      "byCategory": {
+        "source_conflict": {
+          "total": 6,
+          "strictCorrect": 5,
+          "semanticCorrect": 5
+        },
+        "pending_confirm": {
+          "total": 3,
+          "strictCorrect": 3,
+          "semanticCorrect": 1
+        },
+        "fact_evidence": {
+          "total": 3,
+          "strictCorrect": 2,
+          "semanticCorrect": 3
+        }
+      },
+      "semanticFailed": [
+        {
+          "id": "real-p08",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-p01",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-c12",
+          "category": "source_conflict",
+          "failed": [
+            "correction"
+          ]
+        }
+      ],
+      "calibrationSemantic": {
+        "ece": 0.1626,
+        "brier": 0.147,
+        "meanConfidence": 0.8662
+      },
+      "selectiveSemantic": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "threshold": 0.9629,
+          "selectiveAccuracy": 1
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "threshold": 0.8341,
+          "selectiveAccuracy": 0.8889
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9167,
+          "threshold": 0.5752,
+          "selectiveAccuracy": 0.7273
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "threshold": 0.5454,
+          "selectiveAccuracy": 0.75
+        }
+      ]
+    },
+    "C_r16_6ep": {
+      "epochs": 6,
+      "lora": {
+        "r": 16,
+        "alpha": 32,
+        "dropout": 0.05
+      },
+      "maxNewTokens": 128,
+      "strict": 0.9167,
+      "semantic": 0.75,
+      "byCategory": {
+        "source_conflict": {
+          "total": 6,
+          "strictCorrect": 6,
+          "semanticCorrect": 6
+        },
+        "pending_confirm": {
+          "total": 3,
+          "strictCorrect": 3,
+          "semanticCorrect": 1
+        },
+        "fact_evidence": {
+          "total": 3,
+          "strictCorrect": 2,
+          "semanticCorrect": 2
+        }
+      },
+      "semanticFailed": [
+        {
+          "id": "real-p08",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-p01",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-f16",
+          "category": "fact_evidence",
+          "failed": [
+            "fact:14,966,784"
+          ]
+        }
+      ],
+      "calibrationSemantic": {
+        "ece": 0.1518,
+        "brier": 0.1672,
+        "meanConfidence": 0.9018
+      },
+      "selectiveSemantic": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "threshold": 0.9652,
+          "selectiveAccuracy": 1
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "threshold": 0.9465,
+          "selectiveAccuracy": 0.8889
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9167,
+          "threshold": 0.6415,
+          "selectiveAccuracy": 0.7273
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "threshold": 0.6392,
+          "selectiveAccuracy": 0.75
+        }
+      ]
+    },
+    "D_r8_10ep": {
+      "epochs": 10,
+      "lora": {
+        "r": 8,
+        "alpha": 16,
+        "dropout": 0.05
+      },
+      "maxNewTokens": 128,
+      "strict": 0.8333,
+      "semantic": 0.8333,
+      "byCategory": {
+        "source_conflict": {
+          "total": 6,
+          "strictCorrect": 5,
+          "semanticCorrect": 6
+        },
+        "pending_confirm": {
+          "total": 3,
+          "strictCorrect": 3,
+          "semanticCorrect": 1
+        },
+        "fact_evidence": {
+          "total": 3,
+          "strictCorrect": 2,
+          "semanticCorrect": 3
+        }
+      },
+      "semanticFailed": [
+        {
+          "id": "real-p08",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        },
+        {
+          "id": "real-p01",
+          "category": "pending_confirm",
+          "failed": [
+            "scope"
+          ]
+        }
+      ],
+      "calibrationSemantic": {
+        "ece": 0.1245,
+        "brier": 0.0996,
+        "meanConfidence": 0.9105
+      },
+      "selectiveSemantic": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "threshold": 0.9812,
+          "selectiveAccuracy": 1
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "threshold": 0.8213,
+          "selectiveAccuracy": 1
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9167,
+          "threshold": 0.7369,
+          "selectiveAccuracy": 0.9091
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "threshold": 0.6775,
+          "selectiveAccuracy": 0.8333
+        }
+      ]
+    }
+  }
+}

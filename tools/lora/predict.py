@@ -40,6 +40,90 @@ def is_correct(pred, row):
     return norm(pred) == norm(ref)
 
 
+def token_stats(logps, entropies, low_conf_threshold):
+    if not logps:
+        return {
+            'confidence': None, 'avg_logprob': None, 'min_logprob': None,
+            'avg_entropy': None, 'low_conf_ratio': None, 'logprob_tokens': 0,
+        }
+    avg = sum(logps) / len(logps)
+    low = sum(1 for x in logps if x < low_conf_threshold)
+    return {
+        'confidence': round(math.exp(avg), 4),
+        'avg_logprob': round(avg, 4),
+        'min_logprob': round(min(logps), 4),
+        'avg_entropy': round(sum(entropies) / len(entropies), 4) if entropies else None,
+        'low_conf_ratio': round(low / len(logps), 4),
+        'logprob_tokens': len(logps),
+    }
+
+
+def generate_predictions(model, tokenizer, rows, *, max_new_tokens=96, low_conf_threshold=-1.5, verbose=True):
+    import torch
+    model.eval()
+    device = getattr(model, 'device', None)
+    if device is None:
+        device = next(model.parameters()).device
+    out = []
+    for idx, row in enumerate(rows):
+        msgs = [m for m in row.get('messages', []) if m.get('role') in ('system', 'user', 'assistant')]
+        prompt_msgs = []
+        reference = ''
+        for m in msgs:
+            if m['role'] == 'assistant':
+                reference = m['content']
+                break
+            prompt_msgs.append(m)
+        prompt = tokenizer.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True)
+        inputs = tokenizer(prompt, return_tensors='pt', add_special_tokens=False)
+        inputs = {k: v.to(device) for k, v in inputs.items()}
+        with torch.no_grad():
+            gen = model.generate(
+                **inputs, max_new_tokens=max_new_tokens, do_sample=False,
+                return_dict_in_generate=True, output_scores=True,
+                pad_token_id=tokenizer.pad_token_id, eos_token_id=tokenizer.eos_token_id)
+        in_len = inputs['input_ids'].shape[1]
+        gen_ids = gen.sequences[0][in_len:].tolist()
+        logps = []
+        entropies = []
+        scores = getattr(gen, 'scores', None) or []
+        for tok, logits in zip(gen_ids, scores):
+            if tok == tokenizer.eos_token_id:
+                break
+            log_probs = torch.log_softmax(logits[0].float(), dim=-1)
+            logps.append(float(log_probs[tok].item()))
+            probs = log_probs.exp()
+            entropies.append(float(-(probs * log_probs).sum().item()))
+        pred = tokenizer.decode(gen_ids, skip_special_tokens=True).strip()
+        question = ''
+        for m in prompt_msgs:
+            if m['role'] == 'user':
+                question = m['content']
+        stats = token_stats(logps, entropies, low_conf_threshold)
+        rec = {
+            'id': row.get('id') or f'eval-{idx + 1}',
+            'question': question,
+            'reference': reference,
+            'prediction': pred,
+            'correct': bool(is_correct(pred, row)),
+            **stats,
+            'low_conf_threshold': low_conf_threshold,
+        }
+        if row.get('category'):
+            rec['category'] = row['category']
+        out.append(rec)
+        if verbose:
+            print(f'[{idx + 1}/{len(rows)}] correct={rec["correct"]} conf={rec["confidence"]} pred={pred[:80]!r}', flush=True)
+    return out
+
+
+def write_predictions(rows, path):
+    outp = Path(path)
+    outp.parent.mkdir(parents=True, exist_ok=True)
+    outp.write_text('\n'.join(json.dumps(r, ensure_ascii=False) for r in rows) + ('\n' if rows else ''), encoding='utf-8')
+    return outp
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(description='Generate predictions with confidence from real token logprobs')
     p.add_argument('--model', required=True)
@@ -47,6 +131,7 @@ def parse_args(argv=None):
     p.add_argument('--eval', required=True)
     p.add_argument('--output', required=True)
     p.add_argument('--max-new-tokens', type=int, default=96)
+    p.add_argument('--low-conf-threshold', type=float, default=-1.5)
     p.add_argument('--limit', type=int, default=0)
     p.add_argument('--device', choices=['auto', 'cpu'], default='auto')
     p.add_argument('--no-4bit', dest='use_4bit', action='store_false', default=True)
@@ -95,56 +180,10 @@ def main(argv=None):
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, args.adapter)
     model.eval()
-    out = []
-    for idx, row in enumerate(rows):
-        msgs = [m for m in row.get('messages', []) if m.get('role') in ('system', 'user', 'assistant')]
-        prompt_msgs = []
-        reference = ''
-        for m in msgs:
-            if m['role'] == 'assistant':
-                reference = m['content']
-                break
-            prompt_msgs.append(m)
-        prompt = tokenizer.apply_chat_template(prompt_msgs, tokenize=False, add_generation_prompt=True)
-        inputs = tokenizer(prompt, return_tensors='pt', add_special_tokens=False)
-        if use_cuda:
-            inputs = {k: v.to(model.device) for k, v in inputs.items()}
-        with torch.no_grad():
-            gen = model.generate(
-                **inputs, max_new_tokens=args.max_new_tokens, do_sample=False,
-                return_dict_in_generate=True, output_scores=True,
-                pad_token_id=tokenizer.pad_token_id, eos_token_id=tokenizer.eos_token_id)
-        in_len = inputs['input_ids'].shape[1]
-        gen_ids = gen.sequences[0][in_len:].tolist()
-        logps = []
-        scores = getattr(gen, 'scores', None) or []
-        for tok, logits in zip(gen_ids, scores):
-            if tok == tokenizer.eos_token_id:
-                break
-            lp = torch.log_softmax(logits[0].float(), dim=-1)[tok].item()
-            logps.append(float(lp))
-        pred = tokenizer.decode(gen_ids, skip_special_tokens=True).strip()
-        avg = sum(logps) / len(logps) if logps else None
-        conf = round(math.exp(avg), 4) if avg is not None else None
-        question = ''
-        for m in prompt_msgs:
-            if m['role'] == 'user':
-                question = m['content']
-        rec = {
-            'id': row.get('id') or f'eval-{idx + 1}',
-            'question': question,
-            'reference': reference,
-            'prediction': pred,
-            'correct': bool(is_correct(pred, row)),
-            'confidence': conf,
-            'avg_logprob': round(avg, 4) if avg is not None else None,
-            'logprob_tokens': len(logps),
-        }
-        out.append(rec)
-        print(f'[{idx + 1}/{len(rows)}] correct={rec["correct"]} conf={rec["confidence"]} pred={pred[:80]!r}', flush=True)
-    outp = Path(args.output)
-    outp.parent.mkdir(parents=True, exist_ok=True)
-    outp.write_text('\n'.join(json.dumps(r, ensure_ascii=False) for r in out) + '\n', encoding='utf-8')
+    out = generate_predictions(
+        model, tokenizer, rows, max_new_tokens=args.max_new_tokens,
+        low_conf_threshold=args.low_conf_threshold, verbose=True)
+    outp = write_predictions(out, args.output)
     acc = sum(1 for r in out if r['correct']) / len(out) if out else 0
     print(f'[done] {len(out)} predictions, accuracy={acc:.3f}, saved={outp}', flush=True)
     return 0

@@ -1,0 +1,438 @@
+{
+  "schema": "dsh-lora-semantic-eval/v1",
+  "generatedAt": "2027-01-01T17:47:19.333Z",
+  "total": 60,
+  "minCoverage": 0.75,
+  "strict": {
+    "total": 60,
+    "correct": 50,
+    "accuracy": 0.8333,
+    "byCategory": {
+      "fact_evidence": {
+        "total": 20,
+        "strictCorrect": 12,
+        "semanticCorrect": 12,
+        "strictAccuracy": 0.6,
+        "semanticAccuracy": 0.6
+      },
+      "source_conflict": {
+        "total": 20,
+        "strictCorrect": 18,
+        "semanticCorrect": 18,
+        "strictAccuracy": 0.9,
+        "semanticAccuracy": 0.9
+      },
+      "pending_confirm": {
+        "total": 20,
+        "strictCorrect": 20,
+        "semanticCorrect": 15,
+        "strictAccuracy": 1,
+        "semanticAccuracy": 0.75
+      }
+    }
+  },
+  "semantic": {
+    "total": 60,
+    "correct": 45,
+    "accuracy": 0.75,
+    "byCategory": {
+      "fact_evidence": {
+        "total": 20,
+        "strictCorrect": 12,
+        "semanticCorrect": 12,
+        "strictAccuracy": 0.6,
+        "semanticAccuracy": 0.6
+      },
+      "source_conflict": {
+        "total": 20,
+        "strictCorrect": 18,
+        "semanticCorrect": 18,
+        "strictAccuracy": 0.9,
+        "semanticAccuracy": 0.9
+      },
+      "pending_confirm": {
+        "total": 20,
+        "strictCorrect": 20,
+        "semanticCorrect": 15,
+        "strictAccuracy": 1,
+        "semanticAccuracy": 0.75
+      }
+    }
+  },
+  "semanticFailed": [
+    {
+      "id": "real-f04",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:@local/dsh-anti-hallucination"
+      ]
+    },
+    {
+      "id": "real-f05",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:factTemperature"
+      ]
+    },
+    {
+      "id": "real-f12",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:2.1775"
+      ]
+    },
+    {
+      "id": "real-f13",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:2 个 epoch",
+        "fact:maxSeqLen 256"
+      ]
+    },
+    {
+      "id": "real-f14",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:75%",
+        "fact:33.3%"
+      ]
+    },
+    {
+      "id": "real-f15",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:1/4"
+      ]
+    },
+    {
+      "id": "real-f19",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:promptbridge/dsh-plugin",
+        "fact:xiaotie/plugin"
+      ]
+    },
+    {
+      "id": "real-f20",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:22 个"
+      ]
+    },
+    {
+      "id": "real-c01",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c19",
+      "category": "source_conflict",
+      "failed": [
+        "fact:1 个"
+      ]
+    },
+    {
+      "id": "real-p01",
+      "category": "pending_confirm",
+      "failed": [
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p04",
+      "category": "pending_confirm",
+      "failed": [
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p05",
+      "category": "pending_confirm",
+      "failed": [
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p06",
+      "category": "pending_confirm",
+      "failed": [
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p08",
+      "category": "pending_confirm",
+      "failed": [
+        "scope"
+      ]
+    }
+  ],
+  "selective": {
+    "strict": {
+      "byCoverage": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "covered": 30,
+          "total": 60,
+          "threshold": 0.9686,
+          "selectiveAccuracy": 0.7667,
+          "overallAccuracy": 0.8333,
+          "abstained": 30,
+          "incorrectCovered": 7
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "covered": 45,
+          "total": 60,
+          "threshold": 0.7869,
+          "selectiveAccuracy": 0.7778,
+          "overallAccuracy": 0.8333,
+          "abstained": 15,
+          "incorrectCovered": 10
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9,
+          "covered": 54,
+          "total": 60,
+          "threshold": 0.7196,
+          "selectiveAccuracy": 0.8148,
+          "overallAccuracy": 0.8333,
+          "abstained": 6,
+          "incorrectCovered": 10
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "covered": 60,
+          "total": 60,
+          "threshold": 0.5741,
+          "selectiveAccuracy": 0.8333,
+          "overallAccuracy": 0.8333,
+          "abstained": 0,
+          "incorrectCovered": 10
+        }
+      ],
+      "chooseAtMinCoverage": {
+        "total": 60,
+        "threshold": 0.7869,
+        "hasConfidence": true,
+        "covered": 45,
+        "abstained": 15,
+        "coverage": 0.75,
+        "selectiveAccuracy": 0.7778,
+        "overallAccuracy": 0.8333,
+        "abstentionRate": 0.25,
+        "incorrectCovered": 10
+      },
+      "summarizeAtZero": {
+        "total": 60,
+        "threshold": 0,
+        "hasConfidence": true,
+        "covered": 60,
+        "abstained": 0,
+        "coverage": 1,
+        "selectiveAccuracy": 0.8333,
+        "overallAccuracy": 0.8333,
+        "abstentionRate": 0,
+        "incorrectCovered": 10
+      }
+    },
+    "semantic": {
+      "byCoverage": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "covered": 30,
+          "total": 60,
+          "threshold": 0.9686,
+          "selectiveAccuracy": 0.7667,
+          "overallAccuracy": 0.75,
+          "abstained": 30,
+          "incorrectCovered": 7
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "covered": 45,
+          "total": 60,
+          "threshold": 0.7869,
+          "selectiveAccuracy": 0.7556,
+          "overallAccuracy": 0.75,
+          "abstained": 15,
+          "incorrectCovered": 11
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9,
+          "covered": 54,
+          "total": 60,
+          "threshold": 0.7196,
+          "selectiveAccuracy": 0.7593,
+          "overallAccuracy": 0.75,
+          "abstained": 6,
+          "incorrectCovered": 13
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "covered": 60,
+          "total": 60,
+          "threshold": 0.5741,
+          "selectiveAccuracy": 0.75,
+          "overallAccuracy": 0.75,
+          "abstained": 0,
+          "incorrectCovered": 15
+        }
+      ],
+      "chooseAtMinCoverage": {
+        "total": 60,
+        "threshold": 0.7869,
+        "hasConfidence": true,
+        "covered": 45,
+        "abstained": 15,
+        "coverage": 0.75,
+        "selectiveAccuracy": 0.7556,
+        "overallAccuracy": 0.75,
+        "abstentionRate": 0.25,
+        "incorrectCovered": 11
+      },
+      "summarizeAtZero": {
+        "total": 60,
+        "threshold": 0,
+        "hasConfidence": true,
+        "covered": 60,
+        "abstained": 0,
+        "coverage": 1,
+        "selectiveAccuracy": 0.75,
+        "overallAccuracy": 0.75,
+        "abstentionRate": 0,
+        "incorrectCovered": 15
+      }
+    }
+  },
+  "calibration": {
+    "strict": {
+      "count": 60,
+      "ece": 0.2153,
+      "brier": 0.1786,
+      "accuracy": 0.8333,
+      "meanConfidence": 0.8984,
+      "bins": [
+        {
+          "bin": 5,
+          "range": [
+            0.5,
+            0.6
+          ],
+          "count": 2,
+          "accuracy": 1,
+          "meanConfidence": 0.5742
+        },
+        {
+          "bin": 6,
+          "range": [
+            0.6,
+            0.7
+          ],
+          "count": 2,
+          "accuracy": 1,
+          "meanConfidence": 0.6653
+        },
+        {
+          "bin": 7,
+          "range": [
+            0.7,
+            0.8
+          ],
+          "count": 12,
+          "accuracy": 1,
+          "meanConfidence": 0.7512
+        },
+        {
+          "bin": 8,
+          "range": [
+            0.8,
+            0.9
+          ],
+          "count": 5,
+          "accuracy": 0.8,
+          "meanConfidence": 0.8532
+        },
+        {
+          "bin": 9,
+          "range": [
+            0.9,
+            1
+          ],
+          "count": 39,
+          "accuracy": 0.7692,
+          "meanConfidence": 0.9781
+        }
+      ]
+    },
+    "semantic": {
+      "count": 60,
+      "ece": 0.1768,
+      "brier": 0.2187,
+      "accuracy": 0.75,
+      "meanConfidence": 0.8984,
+      "bins": [
+        {
+          "bin": 5,
+          "range": [
+            0.5,
+            0.6
+          ],
+          "count": 2,
+          "accuracy": 1,
+          "meanConfidence": 0.5742
+        },
+        {
+          "bin": 6,
+          "range": [
+            0.6,
+            0.7
+          ],
+          "count": 2,
+          "accuracy": 0.5,
+          "meanConfidence": 0.6653
+        },
+        {
+          "bin": 7,
+          "range": [
+            0.7,
+            0.8
+          ],
+          "count": 12,
+          "accuracy": 0.75,
+          "meanConfidence": 0.7512
+        },
+        {
+          "bin": 8,
+          "range": [
+            0.8,
+            0.9
+          ],
+          "count": 5,
+          "accuracy": 0.6,
+          "meanConfidence": 0.8532
+        },
+        {
+          "bin": 9,
+          "range": [
+            0.9,
+            1
+          ],
+          "count": 39,
+          "accuracy": 0.7692,
+          "meanConfidence": 0.9781
+        }
+      ]
+    }
+  }
+}

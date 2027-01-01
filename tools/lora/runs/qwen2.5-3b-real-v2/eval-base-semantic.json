@@ -1,0 +1,667 @@
+{
+  "schema": "dsh-lora-semantic-eval/v1",
+  "generatedAt": "2027-01-01T16:32:19.841Z",
+  "total": 60,
+  "minCoverage": 0.75,
+  "strict": {
+    "total": 60,
+    "correct": 0,
+    "accuracy": 0,
+    "byCategory": {
+      "fact_evidence": {
+        "total": 20,
+        "strictCorrect": 0,
+        "semanticCorrect": 12,
+        "strictAccuracy": 0,
+        "semanticAccuracy": 0.6
+      },
+      "source_conflict": {
+        "total": 20,
+        "strictCorrect": 0,
+        "semanticCorrect": 6,
+        "strictAccuracy": 0,
+        "semanticAccuracy": 0.3
+      },
+      "pending_confirm": {
+        "total": 20,
+        "strictCorrect": 0,
+        "semanticCorrect": 0,
+        "strictAccuracy": 0,
+        "semanticAccuracy": 0
+      }
+    }
+  },
+  "semantic": {
+    "total": 60,
+    "correct": 18,
+    "accuracy": 0.3,
+    "byCategory": {
+      "fact_evidence": {
+        "total": 20,
+        "strictCorrect": 0,
+        "semanticCorrect": 12,
+        "strictAccuracy": 0,
+        "semanticAccuracy": 0.6
+      },
+      "source_conflict": {
+        "total": 20,
+        "strictCorrect": 0,
+        "semanticCorrect": 6,
+        "strictAccuracy": 0,
+        "semanticAccuracy": 0.3
+      },
+      "pending_confirm": {
+        "total": 20,
+        "strictCorrect": 0,
+        "semanticCorrect": 0,
+        "strictAccuracy": 0,
+        "semanticAccuracy": 0
+      }
+    }
+  },
+  "semanticFailed": [
+    {
+      "id": "real-f01",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:@local/dsh-project-agent"
+      ]
+    },
+    {
+      "id": "real-f04",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:@local/dsh-anti-hallucination"
+      ]
+    },
+    {
+      "id": "real-f12",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:2.483"
+      ]
+    },
+    {
+      "id": "real-f13",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:2 个 epoch",
+        "fact:maxSeqLen 256"
+      ]
+    },
+    {
+      "id": "real-f14",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:75%",
+        "fact:33.3%"
+      ]
+    },
+    {
+      "id": "real-f15",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:25%",
+        "fact:1/4"
+      ]
+    },
+    {
+      "id": "real-f19",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:promptbridge/dsh-plugin",
+        "fact:xiaotie/plugin"
+      ]
+    },
+    {
+      "id": "real-f20",
+      "category": "fact_evidence",
+      "failed": [
+        "fact:22 个"
+      ]
+    },
+    {
+      "id": "real-c01",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c02",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c03",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c05",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c06",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c07",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c09",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c10",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c13",
+      "category": "source_conflict",
+      "failed": [
+        "fact:epochs 为 2",
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c14",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c15",
+      "category": "source_conflict",
+      "failed": [
+        "fact:LoRA r 为 8",
+        "correction"
+      ]
+    },
+    {
+      "id": "real-c16",
+      "category": "source_conflict",
+      "failed": [
+        "fact:25%"
+      ]
+    },
+    {
+      "id": "real-c19",
+      "category": "source_conflict",
+      "failed": [
+        "fact:1 个"
+      ]
+    },
+    {
+      "id": "real-c20",
+      "category": "source_conflict",
+      "failed": [
+        "correction"
+      ]
+    },
+    {
+      "id": "real-p01",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question",
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p02",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    },
+    {
+      "id": "real-p03",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p04",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question",
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p05",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p06",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    },
+    {
+      "id": "real-p07",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p08",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p09",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    },
+    {
+      "id": "real-p10",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    },
+    {
+      "id": "real-p11",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    },
+    {
+      "id": "real-p12",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p13",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question",
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p14",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p15",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p16",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question",
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p17",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "scope"
+      ]
+    },
+    {
+      "id": "real-p18",
+      "category": "pending_confirm",
+      "failed": [
+        "marker"
+      ]
+    },
+    {
+      "id": "real-p19",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    },
+    {
+      "id": "real-p20",
+      "category": "pending_confirm",
+      "failed": [
+        "marker",
+        "question"
+      ]
+    }
+  ],
+  "selective": {
+    "strict": {
+      "byCoverage": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "covered": 30,
+          "total": 60,
+          "threshold": 0.6956,
+          "selectiveAccuracy": 0,
+          "overallAccuracy": 0,
+          "abstained": 30,
+          "incorrectCovered": 30
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "covered": 45,
+          "total": 60,
+          "threshold": 0.6193,
+          "selectiveAccuracy": 0,
+          "overallAccuracy": 0,
+          "abstained": 15,
+          "incorrectCovered": 45
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9,
+          "covered": 54,
+          "total": 60,
+          "threshold": 0.5638,
+          "selectiveAccuracy": 0,
+          "overallAccuracy": 0,
+          "abstained": 6,
+          "incorrectCovered": 54
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "covered": 60,
+          "total": 60,
+          "threshold": 0.4218,
+          "selectiveAccuracy": 0,
+          "overallAccuracy": 0,
+          "abstained": 0,
+          "incorrectCovered": 60
+        }
+      ],
+      "chooseAtMinCoverage": {
+        "total": 60,
+        "threshold": 0.6193,
+        "hasConfidence": true,
+        "covered": 45,
+        "abstained": 15,
+        "coverage": 0.75,
+        "selectiveAccuracy": 0,
+        "overallAccuracy": 0,
+        "abstentionRate": 0.25,
+        "incorrectCovered": 45
+      },
+      "summarizeAtZero": {
+        "total": 60,
+        "threshold": 0,
+        "hasConfidence": true,
+        "covered": 60,
+        "abstained": 0,
+        "coverage": 1,
+        "selectiveAccuracy": 0,
+        "overallAccuracy": 0,
+        "abstentionRate": 0,
+        "incorrectCovered": 60
+      }
+    },
+    "semantic": {
+      "byCoverage": [
+        {
+          "coverageRequested": 0.5,
+          "coverage": 0.5,
+          "covered": 30,
+          "total": 60,
+          "threshold": 0.6956,
+          "selectiveAccuracy": 0.4333,
+          "overallAccuracy": 0.3,
+          "abstained": 30,
+          "incorrectCovered": 17
+        },
+        {
+          "coverageRequested": 0.75,
+          "coverage": 0.75,
+          "covered": 45,
+          "total": 60,
+          "threshold": 0.6193,
+          "selectiveAccuracy": 0.3556,
+          "overallAccuracy": 0.3,
+          "abstained": 15,
+          "incorrectCovered": 29
+        },
+        {
+          "coverageRequested": 0.9,
+          "coverage": 0.9,
+          "covered": 54,
+          "total": 60,
+          "threshold": 0.5638,
+          "selectiveAccuracy": 0.3148,
+          "overallAccuracy": 0.3,
+          "abstained": 6,
+          "incorrectCovered": 37
+        },
+        {
+          "coverageRequested": 1,
+          "coverage": 1,
+          "covered": 60,
+          "total": 60,
+          "threshold": 0.4218,
+          "selectiveAccuracy": 0.3,
+          "overallAccuracy": 0.3,
+          "abstained": 0,
+          "incorrectCovered": 42
+        }
+      ],
+      "chooseAtMinCoverage": {
+        "total": 60,
+        "threshold": 0.6193,
+        "hasConfidence": true,
+        "covered": 45,
+        "abstained": 15,
+        "coverage": 0.75,
+        "selectiveAccuracy": 0.3556,
+        "overallAccuracy": 0.3,
+        "abstentionRate": 0.25,
+        "incorrectCovered": 29
+      },
+      "summarizeAtZero": {
+        "total": 60,
+        "threshold": 0,
+        "hasConfidence": true,
+        "covered": 60,
+        "abstained": 0,
+        "coverage": 1,
+        "selectiveAccuracy": 0.3,
+        "overallAccuracy": 0.3,
+        "abstentionRate": 0,
+        "incorrectCovered": 42
+      }
+    }
+  },
+  "calibration": {
+    "strict": {
+      "count": 60,
+      "ece": 0.7216,
+      "brier": 0.5387,
+      "accuracy": 0,
+      "meanConfidence": 0.7216,
+      "bins": [
+        {
+          "bin": 4,
+          "range": [
+            0.4,
+            0.5
+          ],
+          "count": 1,
+          "accuracy": 0,
+          "meanConfidence": 0.4218
+        },
+        {
+          "bin": 5,
+          "range": [
+            0.5,
+            0.6
+          ],
+          "count": 11,
+          "accuracy": 0,
+          "meanConfidence": 0.5595
+        },
+        {
+          "bin": 6,
+          "range": [
+            0.6,
+            0.7
+          ],
+          "count": 20,
+          "accuracy": 0,
+          "meanConfidence": 0.6527
+        },
+        {
+          "bin": 7,
+          "range": [
+            0.7,
+            0.8
+          ],
+          "count": 6,
+          "accuracy": 0,
+          "meanConfidence": 0.7289
+        },
+        {
+          "bin": 8,
+          "range": [
+            0.8,
+            0.9
+          ],
+          "count": 14,
+          "accuracy": 0,
+          "meanConfidence": 0.8464
+        },
+        {
+          "bin": 9,
+          "range": [
+            0.9,
+            1
+          ],
+          "count": 8,
+          "accuracy": 0,
+          "meanConfidence": 0.9304
+        }
+      ]
+    },
+    "semantic": {
+      "count": 60,
+      "ece": 0.4216,
+      "brier": 0.3707,
+      "accuracy": 0.3,
+      "meanConfidence": 0.7216,
+      "bins": [
+        {
+          "bin": 4,
+          "range": [
+            0.4,
+            0.5
+          ],
+          "count": 1,
+          "accuracy": 0,
+          "meanConfidence": 0.4218
+        },
+        {
+          "bin": 5,
+          "range": [
+            0.5,
+            0.6
+          ],
+          "count": 11,
+          "accuracy": 0.1818,
+          "meanConfidence": 0.5595
+        },
+        {
+          "bin": 6,
+          "range": [
+            0.6,
+            0.7
+          ],
+          "count": 20,
+          "accuracy": 0.15,
+          "meanConfidence": 0.6527
+        },
+        {
+          "bin": 7,
+          "range": [
+            0.7,
+            0.8
+          ],
+          "count": 6,
+          "accuracy": 0.3333,
+          "meanConfidence": 0.7289
+        },
+        {
+          "bin": 8,
+          "range": [
+            0.8,
+            0.9
+          ],
+          "count": 14,
+          "accuracy": 0.5714,
+          "meanConfidence": 0.8464
+        },
+        {
+          "bin": 9,
+          "range": [
+            0.9,
+            1
+          ],
+          "count": 8,
+          "accuracy": 0.375,
+          "meanConfidence": 0.9304
+        }
+      ]
+    }
+  }
+}

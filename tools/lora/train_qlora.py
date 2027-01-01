@@ -69,6 +69,8 @@ def parse_args(argv=None):
     p.add_argument('--use-4bit', dest='use_4bit', action='store_true', default=True)
     p.add_argument('--no-4bit', dest='use_4bit', action='store_false')
     p.add_argument('--device', choices=['auto', 'cpu'], default='auto')
+    p.add_argument('--predict-output', default='', help='训练后在 eval 集上生成 predictions.jsonl（需同时给 --eval）')
+    p.add_argument('--predict-max-new-tokens', type=int, default=128)
     return p.parse_args(argv)
 
 
@@ -132,6 +134,8 @@ def main(argv=None):
     if args.dry_run:
         print(json.dumps(summarize_dry(args, train_rows, eval_rows), ensure_ascii=False, indent=2))
         return 0
+    if args.predict_output and not eval_rows:
+        raise SystemExit('--predict-output requires --eval')
     try:
         import torch
         import transformers
@@ -243,6 +247,32 @@ def main(argv=None):
     adapter_dir = out_dir / 'adapter'
     trainer.model.save_pretrained(str(adapter_dir))
     tokenizer.save_pretrained(str(adapter_dir))
+    prediction_meta = {}
+    if args.predict_output:
+        import predict as predict_mod
+        try:
+            trainer.model.config.use_cache = True
+        except Exception:
+            pass
+        for name in ('gradient_checkpointing_disable',):
+            fn = getattr(trainer.model, name, None)
+            if callable(fn):
+                try:
+                    fn()
+                except Exception:
+                    pass
+        preds = predict_mod.generate_predictions(
+            trainer.model, tokenizer, eval_rows,
+            max_new_tokens=args.predict_max_new_tokens,
+            low_conf_threshold=-1.5, verbose=True)
+        predict_mod.write_predictions(preds, args.predict_output)
+        acc = sum(1 for r in preds if r['correct']) / len(preds) if preds else 0
+        prediction_meta = {
+            'predictionOutput': os.path.basename(args.predict_output),
+            'predictionCount': len(preds),
+            'predictionStrictAccuracy': round(acc, 4),
+        }
+        print(f'[predict] {len(preds)} predictions, strict accuracy={acc:.3f}, saved={args.predict_output}', flush=True)
     meta = {
         'schema': 'dsh-lora-run/v1',
         'createdAt': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
@@ -267,6 +297,7 @@ def main(argv=None):
         'elapsedSeconds': elapsed,
         'logHistory': trainer.state.log_history,
         'adapterDir': str(adapter_dir),
+        **prediction_meta,
     }
     (out_dir / 'training_meta.json').write_text(json.dumps(meta, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (out_dir / 'train_metrics.json').write_text(json.dumps({'elapsedSeconds': elapsed, 'trainLoss': train_result.training_loss, 'trainMetrics': train_result.metrics, 'evalMetrics': eval_metrics, 'logHistory': trainer.state.log_history}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

@@ -1,0 +1,5 @@
+out/adapter/
+out/checkpoints/
+**/adapter/
+**/checkpoints/
+*.log
