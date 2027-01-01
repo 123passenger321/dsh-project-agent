@@ -11,7 +11,7 @@
 | `predict.py` | 用基座或 LoRA adapter 生成回答，并用真实 token logprob 计算置信度，输出 `predictions.jsonl` |
 | `eval_selective.mjs` | 按置信度阈值计算覆盖率、选择性准确率、弃答率，并给出满足最低覆盖率的阈值（零依赖） |
 | `data/demo-anti-hallucination.jsonl` | 20 条合成演示数据（明确标注 `demo:true, confirmed:false`），覆盖有证据作答、未验证、来源冲突、待确认四类行为 |
-| `build-real-candidate.mjs` | 从仓库真实文件生成并校验 80 条候选问答（4 类各 20 条；全部 `confirmed:false`） |
+| `build-real-candidate.mjs` | 从仓库真实文件生成并校验 60 条候选问答（3 类各 20 条；全部 `confirmed:false`） |
 | `data/real-candidate-anti-hallucination.*` | 待用户确认的真实候选集：JSONL、人工抽检 REVIEW.md、manifest |
 | `test/lora-tools.test.mjs` | JS 工具与数据结构的单元测试 |
 
@@ -33,10 +33,10 @@ node tools/lora/export-dataset.mjs --input tools/lora/data/demo-anti-hallucinati
 
 ### 1.5 真实候选集（待用户确认）
 
-- **人工抽检页（只看这个）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 80 条卡片，顶部写明要做什么；可分类筛选、勾选「需修改」并一键复制反馈清单；无外部依赖，直接打开即可。
-- `data/real-candidate-anti-hallucination.jsonl`：机器格式（训练脚本用，不用人工看）；80 条基于仓库真实文件构造，4 类各 20 条，全部 `confirmed:false`。
+- **人工抽检页（只看这个）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 60 条卡片，顶部写明要做什么；可分类筛选、勾选「需修改」并一键复制反馈清单；无外部依赖，直接打开即可。
+- `data/real-candidate-anti-hallucination.jsonl`：机器格式（训练脚本用，不用人工看）；60 条，3 类各 20 条（有证据作答 / 来源冲突 / 待确认），全部 `confirmed:false`。
 - `data/real-candidate-anti-hallucination.REVIEW.md`：纯文本备份版（与 HTML 内容一致）。
-- 问题口径：来源冲突类以当前仓库文件为准，直接指出旧说法有误并给出订正；无证据类只保留需要外部信息、确有意义的未验证问题，不含进行中结果或可从仓库/本机直接查到的问题。
+- 问题口径：来源冲突类以当前仓库文件为准，直接指出旧说法有误并给出订正；早期没有真实“缺证据”案例，因此不再硬凑 20 条无证据题（原生产运维类凑数题已全部删除）。
 - `data/real-candidate-anti-hallucination.manifest.json`：统计、校验状态与基线提交。
 - `build-real-candidate.mjs`：生成并校验候选集（同时输出 HTML / Markdown / JSONL / 清单）；有证据与来源冲突类共 40 条逐条对照仓库文件校验，仓库事实变化后重跑会明确报错。
 - 流程：用户只看 HTML 抽检 → 没问题回复「全部确认」，有问题按编号反馈 → 把确认后的条目 `confirmed` 改为 `true` → 不加 `--allow-unconfirmed` 重新导出 → 重训并评测。确认前不重下训练环境、不训练。

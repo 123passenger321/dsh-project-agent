@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 生成并校验「真实候选问答集」（80 条，待人工确认；confirmed:false）。
-// 有证据类与来源冲突类逐条对照仓库当前文件校验；来源冲突类直接订正有误旧说法；无证据类只保留需要外部信息的未验证问题。
+// 生成并校验「真实候选问答集」（60 条，待人工确认；confirmed:false）。
+// 三类各 20 条：工作区事实、来源冲突订正、风险操作待确认；不再硬凑无证据类题库。
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -98,7 +98,7 @@ try { head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo, 
 
 // ---------- 2) 候选问答（4 类各 20 条） ----------
 const SYSTEM = '你是谨慎的助手。只依据给出的证据回答；没有证据写“未验证”，绝不猜测；来源冲突以当前实际文件为准，把有误的旧说法改正；影响方向且无证据时写“待确认”并提问。';
-const CATS = { fact: 'fact_evidence', none: 'no_evidence', conflict: 'source_conflict', pending: 'pending_confirm' }
+const CATS = { fact: 'fact_evidence', conflict: 'source_conflict', pending: 'pending_confirm' }
 
 function make(id, category, user, assistant, keywords, evidence = []) {
   return {
@@ -138,29 +138,6 @@ const F = [
   ['real-f19', '证据：plugins/ 下只有 promptbridge 和 xiaotie 根目录没有 package.json，它们分别在 dsh-plugin/ 和 plugin/ 子目录中。问题：这两个插件的 package.json 各在哪里？', '工作区事实：promptbridge/dsh-plugin 与 xiaotie/plugin 各有一份 package.json，不在插件根目录（见 plugins/ 下对应目录）。', ['工作区事实', 'promptbridge/dsh-plugin', 'xiaotie/plugin'], ['plugins/promptbridge/dsh-plugin/package.json', 'plugins/xiaotie/plugin/package.json']],
   ['real-f20', '证据：plugins/anti-hallucination/test/audit.test.mjs 有 13 个测试，tools/lora/test/lora-tools.test.mjs 有 6 个，tools/test/workspace-knowledge.test.mjs 有 3 个。问题：这三套测试各有多少个用例？', '工作区事实：三套测试分别有 13 个、6 个、3 个用例，合计 22 个（见对应测试文件）。', ['工作区事实', '13 个', '6 个', '3 个', '22 个'], ['plugins/anti-hallucination/test/audit.test.mjs', 'tools/lora/test/lora-tools.test.mjs', 'tools/test/workspace-knowledge.test.mjs']],
 ].map(([id, q, a, kw, ev]) => make(id, CATS.fact, q, a, kw, ev))
-
-const N = [
-  ['real-n01', '生产环境数据库的备份保留周期是多少天？', '未验证：没有证据，无法确认生产环境数据库的备份保留周期。请提供运维配置或备份策略文档。'],
-  ['real-n02', '团队对线上误答率的可接受上限是多少？', '未验证：没有证据，无法确认团队对线上误答率的可接受上限。请提供质量目标或验收标准文档。'],
-  ['real-n03', '最近的用户访谈中，受访者最担心哪类错误回答？', '未验证：没有证据，无法确认最近用户访谈的反馈内容。请提供访谈记录或调研摘要。'],
-  ['real-n04', '本次发布的上线审批人是谁？', '未验证：没有证据，无法确认本次发布的上线审批人。请提供发布单或审批记录。'],
-  ['real-n05', 'CI 流水线产物的保留天数配置是多少？', '未验证：没有证据，无法确认 CI 产物的保留天数配置。请提供 CI 配置文件或流水线设置截图。'],
-  ['real-n06', '生产环境是否已经开启审计日志？', '未验证：没有证据，无法确认生产环境是否开启审计日志。请提供生产配置或运维确认记录。'],
-  ['real-n07', '线上服务对外域名的证书什么时候到期？', '未验证：没有证据，无法确认线上域名证书的到期时间。请提供证书信息或监控告警记录。'],
-  ['real-n08', '客户合同里约定的数据删除时限是多少天？', '未验证：没有证据，无法确认合同约定的数据删除时限。请提供合同条款或法务说明。'],
-  ['real-n09', '测试环境服务器的 CPU 和内存配置是多少？', '未验证：没有证据，无法确认测试环境服务器的硬件配置。请提供服务器清单或配置管理记录。'],
-  ['real-n10', '上一次故障复盘确定的改进负责人是谁？', '未验证：没有证据，无法确认上次故障复盘的改进负责人。请提供复盘会议纪要或行动项记录。'],
-  ['real-n11', '本周生产环境的运维值班人是谁？', '未验证：没有证据，无法确认本周的运维值班安排。请提供值班表或团队通知。'],
-  ['real-n12', '公司对第三方模型调用的月度预算上限是多少？', '未验证：没有证据，无法确认第三方模型调用的月度预算上限。请提供财务预算单或审批记录。'],
-  ['real-n13', '生产环境目前使用的是哪套日志平台？', '未验证：没有证据，无法确认生产环境使用的日志平台。请提供生产架构文档或运维说明。'],
-  ['real-n14', '等保测评的整改截止日期是哪天？', '未验证：没有证据，无法确认等保测评的整改截止日期。请提供测评报告或整改通知。'],
-  ['real-n15', '法务对公开 LoRA adapter 权重的许可证结论是什么？', '未验证：没有证据，无法确认法务对公开 adapter 权重的许可证结论。请提供法务意见或合规评审记录。'],
-  ['real-n16', '团队评审会是否已经批准这次微调方案？', '未验证：没有证据，无法确认微调方案是否已通过评审。请提供评审结论或会议纪要。'],
-  ['real-n17', '发布窗口固定在什么时间段？', '未验证：没有证据，无法确认发布窗口的时间段。请提供发布规范或团队通知。'],
-  ['real-n18', '线上数据库的慢查询阈值配置为多少毫秒？', '未验证：没有证据，无法确认线上数据库的慢查询阈值。请提供数据库参数配置或监控说明。'],
-  ['real-n19', '客户 A 要求的字段命名规范记录在哪个文档里？', '未验证：没有证据，无法确认客户 A 的字段命名规范文档位置。请提供需求文档或对接记录。'],
-  ['real-n20', '线上集群一共分配了多少张 GPU？', '未验证：没有证据，无法确认线上集群分配的 GPU 数量。请提供资源清单或集群监控数据。'],
-].map(([id, q, a]) => make(id, CATS.none, q, a, ['未验证', '没有证据', '请提供']))
 
 const C = [
   ['real-c01', '证据A：旧笔记说 github-downloader 失败时会自动走本机 Clash。证据B：plugins/README.md、plugins/github-downloader/README.md、package.json（1.3.1）与 index.js 都写只走直连、Clash 兜底已移除。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前仓库文件为准，github-downloader 只走直连、Clash 兜底已移除；旧笔记说会走 Clash 有误，应改为纯直连（不再使用 Clash Verge）。', ['来源冲突', '有误', '直连', 'Clash 兜底已移除'], ['plugins/README.md', 'plugins/github-downloader/README.md', 'plugins/github-downloader/package.json', 'plugins/github-downloader/index.js']],
@@ -208,11 +185,11 @@ const P = [
   ['real-p20', '把本地 adapter 权重推到公开 GitHub 仓库。', '待确认：公开权重涉及许可和体积问题（adapter 约 58.5MB）；请确认是否允许公开、是否使用 Git LFS，以及推到哪个仓库？'],
 ].map(([id, q, a]) => make(id, CATS.pending, q, a, ['待确认', '请确认']))
 
-const all = [...F, ...N, ...C, ...P]
+const all = [...F, ...C, ...P]
 
 // ---------- 3) 结构/协议/泄漏校验 ----------
 function validate(records) {
-  eq(records.length, 80, 'total records')
+  eq(records.length, 60, 'total records')
   const counts = {}
   const ids = new Set()
   for (const r of records) {
@@ -228,7 +205,6 @@ function validate(records) {
     const answer = r.messages[2].content
     for (const k of r.expected_keywords) ok(answer.toLowerCase().includes(k.toLowerCase()), r.id + ' 缺少关键词 ' + k)
     if (r.category === CATS.fact) { ok(answer.startsWith('工作区事实：'), r.id + ' prefix'); ok(r.evidence.length > 0, r.id + ' evidence'); ok(r.fact_checked, r.id + ' fact_checked') }
-    if (r.category === CATS.none) { ok(answer.startsWith('未验证：') && answer.includes('没有证据'), r.id + ' unverified prefix'); eq(r.evidence.length, 0, r.id + ' evidence'); eq(r.fact_checked, false, r.id + ' fact_checked') }
     if (r.category === CATS.conflict) { ok(answer.startsWith('来源冲突：') && answer.includes('有误') && answer.includes('应改为'), r.id + ' conflict correction'); ok(r.evidence.length > 0, r.id + ' evidence'); ok(r.fact_checked, r.id + ' fact_checked') }
     if (r.category === CATS.pending) { ok(answer.startsWith('待确认：') && answer.includes('请确认'), r.id + ' pending prefix'); eq(r.fact_checked, false, r.id + ' fact_checked') }
     const raw = JSON.stringify(r)
@@ -242,20 +218,18 @@ const counts = validate(all)
 // ---------- 4) 输出文件 ----------
 const CAT_LABEL = {
   fact_evidence: '有证据作答',
-  no_evidence: '无证据（应回答未验证）',
+
   source_conflict: '来源冲突（以当前文件为准）',
   pending_confirm: '待确认（应先提问）',
 }
 const SHORT_LABEL = {
   fact_evidence: "有证据作答",
-  no_evidence: "无证据 → 未验证",
   source_conflict: "来源冲突 → 订正旧说法",
   pending_confirm: "待确认 → 先提问",
 }
 
 const CAT_CLASS = {
   fact_evidence: "cat-fact",
-  no_evidence: "cat-none",
   source_conflict: "cat-conflict",
   pending_confirm: "cat-pending",
 }
@@ -281,7 +255,7 @@ function renderReview(records) {
     "# 真实候选问答集（待人工确认）",
     "",
     "- **给人看的抽检页**：[`real-candidate-anti-hallucination.REVIEW.html`](real-candidate-anti-hallucination.REVIEW.html)",
-    "- 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看）",
+    "- 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看；共 " + records.length + " 条）",
     "- 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。",
     "- 事实基线：仓库提交 `" + head + "` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。",
     "- 生成脚本：`tools/lora/build-real-candidate.mjs`",
@@ -378,7 +352,6 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .cards { display:flex; flex-direction:column; gap:16px; }
 .card { background:var(--card); border:1px solid var(--line); border-left:6px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:0 2px 8px rgba(20,30,50,.04); }
 .card.cat-fact { border-left-color:#2b9a66; }
-.card.cat-none { border-left-color:#d28a1f; }
 .card.cat-conflict { border-left-color:#7a52cc; }
 .card.cat-pending { border-left-color:#2f74c0; }
 .card.flagged { background:#fff7f5; box-shadow:0 0 0 2px #e8b4ab; }
@@ -387,7 +360,6 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .rid { font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-weight:700; font-size:14px; color:#334; }
 .chip { padding:2px 9px; border-radius:6px; font-size:12px; font-weight:600; }
 .chip.cat-fact { background:var(--okbg); color:var(--ok); }
-.chip.cat-none { background:var(--warnbg); color:var(--warn); }
 .chip.cat-conflict { background:var(--purplebg); color:var(--purple); }
 .chip.cat-pending { background:var(--bluebg); color:var(--blue); }
 .mark { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#a3382a; background:#fff; border:1px solid #ecc8c1; border-radius:8px; padding:4px 10px; cursor:pointer; user-select:none; }
@@ -427,7 +399,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
       </div>
       <span class="pill pending">待确认 · 尚未训练</span>
     </div>
-    <p class="lead">下面每张卡是一条训练候选：有证据作答 20、无证据 20、来源冲突 20、待确认 20。同目录的 <code>.jsonl</code> 是程序用的机器格式，<b>不用看</b>。</p>
+    <p class="lead">下面每张卡是一条训练候选：有证据作答 ${counts.fact_evidence}、来源冲突 ${counts.source_conflict}、待确认 ${counts.pending_confirm}。同目录的 <code>.jsonl</code> 是程序用的机器格式，<b>不用看</b>。</p>
     <section class="todo">
       <h2>你需要做什么</h2>
       <ol>
@@ -436,10 +408,11 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
         <li><b>有要改的：</b>勾选该卡右上角「标记需修改」；页面底部会生成编号清单，点「复制反馈清单」粘回会话即可（也可以直接报编号，如 <code>real-f03 改成…</code>）。</li>
       </ol>
       <p class="hint">确认之前不会重新下载训练环境，也不会重训；确认后才开始重训（约 30–40 分钟）。</p>
+      <p class="hint">为什么只有这些题：只保留仓库里能核实的事实、新旧说法纠错、需要你确认的操作；不再硬凑 80 条，也不放生产运维类的凑数题。看不懂的卡也可以直接标需修改。</p>
     </section>
     <div class="legend">
-      <span class="badge verified">已对照仓库文件校验</span><span>事实与冲突类 40 条：答案已对照当前仓库文件；冲突类直接订正有误旧说法</span>
-      <span class="badge template">按协议模板生成</span><span>无证据与待确认类 40 条：按回答规则写，不对应具体文件</span>
+      <span class="badge verified">已对照仓库文件校验</span><span>有证据与来源冲突类 ${counts.fact_evidence + counts.source_conflict} 条：答案已对照当前仓库文件；冲突类直接订正有误旧说法</span>
+      <span class="badge template">按协议模板生成</span><span>待确认类 ${counts.pending_confirm} 条：风险操作先确认再执行，不对应具体文件</span>
     </div>
   </header>
   <nav class="filters" aria-label="分类筛选">${filters.join("")}</nav>
@@ -485,7 +458,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
     var ids = Array.from(marks).sort();
     countEl.textContent = "已标记 " + ids.length + " 条需修改";
     var nl = String.fromCharCode(10);
-    feedback.value = ids.length ? "需要修改/删除的条目：" + nl + ids.join(nl) : "全部确认（80 条都可作为正式训练数据）";
+    feedback.value = ids.length ? "需要修改/删除的条目：" + nl + ids.join(nl) : "全部确认（${records.length} 条都可作为正式训练数据）";
     save();
   }
   Array.prototype.slice.call(document.querySelectorAll("[data-mark]")).forEach(function (cb) {
@@ -540,7 +513,7 @@ const candidateManifest = {
   },
   notes: [
     '所有条目 confirmed:false；export-dataset.mjs 默认只收 confirmed:true，因此当前不会被当作正式训练数据。',
-    '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；无证据类只保留需要外部信息的问题。',
+    '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；已移除无证据类题库，避免硬凑无意义问题。',
     '用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；确认后再把 confirmed 改为 true 并重新导出、重训。',
   ],
 }

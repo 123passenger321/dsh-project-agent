@@ -1,13 +1,12 @@
 {
   "schema": "dsh-lora-candidate/v1",
-  "generatedAt": "2027-01-01T05:35:35.357Z",
-  "basedOnCommit": "27bee24",
+  "generatedAt": "2027-01-01T05:46:01.913Z",
+  "basedOnCommit": "586e134",
   "status": "awaiting-human-confirmation",
   "confirmedCount": 0,
-  "total": 80,
+  "total": 60,
   "byCategory": {
     "fact_evidence": 20,
-    "no_evidence": 20,
     "source_conflict": 20,
     "pending_confirm": 20
   },
@@ -26,7 +25,7 @@
   },
   "notes": [
     "所有条目 confirmed:false；export-dataset.mjs 默认只收 confirmed:true，因此当前不会被当作正式训练数据。",
-    "有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；无证据类只保留需要外部信息的问题。",
+    "有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；已移除无证据类题库，避免硬凑无意义问题。",
     "用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；确认后再把 confirmed 改为 true 并重新导出、重训。"
   ]
 }
