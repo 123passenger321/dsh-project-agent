@@ -79,3 +79,20 @@ test('demo dataset is labeled unconfirmed/demo and has 20 records', () => {
   assert.equal(ds.train.length + ds.eval.length, 20)
   assert.ok(ds.eval.length >= 1)
 })
+
+test('confirmed real candidate dataset has 60 confirmed records across 3 categories', () => {
+  const p = new URL('../data/real-candidate-anti-hallucination.jsonl', import.meta.url)
+  const { rows, errors } = parseJsonl(fs.readFileSync(p, 'utf8'))
+  assert.equal(errors.length, 0)
+  assert.equal(rows.length, 60)
+  assert.ok(rows.every((r) => r.confirmed === true && r.demo !== true))
+  const counts = {}
+  for (const r of rows) counts[r.category] = (counts[r.category] || 0) + 1
+  assert.deepEqual(counts, { fact_evidence: 20, source_conflict: 20, pending_confirm: 20 })
+  const ds = buildDataset(rows, { evalRatio: 0.2, seed: 42 })
+  assert.equal(ds.manifest.confirmedCount, 60)
+  assert.equal(ds.manifest.unconfirmedIncluded, 0)
+  assert.equal(ds.manifest.demoOnly, false)
+  assert.equal(ds.train.length + ds.eval.length, 60)
+  assert.ok(ds.eval.length >= 1)
+})

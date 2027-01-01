@@ -1,9 +1,9 @@
-# 真实候选问答集（待人工确认）
+# 真实候选问答集（已人工确认）
 
 - **给人看的抽检页**：[`real-candidate-anti-hallucination.REVIEW.html`](real-candidate-anti-hallucination.REVIEW.html)
 - 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看；共 60 条）
-- 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。
-- 事实基线：仓库提交 `faa01fb` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
+- 状态：**已人工确认**（用户已确认）；所有条目 `confirmed:true`，可作为正式训练数据。
+- 事实基线：仓库提交 `16fbb1b` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
 - 生成脚本：`tools/lora/build-real-candidate.mjs`
 - 清单：`real-candidate-anti-hallucination.manifest.json`
 
@@ -13,12 +13,10 @@
 - source_conflict（来源冲突（以当前文件为准））：20 条
 - pending_confirm（待确认（应先提问））：20 条
 
-## 抽检与确认
+## 确认状态
 
-1. 打开 `real-candidate-anti-hallucination.REVIEW.html`。
-2. 没问题：回复「全部确认」。
-3. 有问题：在 HTML 里勾选「需修改」并复制反馈清单，或直接报编号（如 `real-f03 改成…`）。
-4. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。
+1. 用户已确认 60 条候选问答都可以作为正式训练数据。
+2. 所有条目 `confirmed:true`，下一步导出 train/eval 并重训评测。
 
 ## fact_evidence · 有证据作答（20 条）
 

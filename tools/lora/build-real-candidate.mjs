@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 生成并校验「真实候选问答集」（60 条，待人工确认；confirmed:false）。
+// 生成并校验「真实候选问答集」（60 条，用户已人工确认；confirmed:true）。
 // 三类各 20 条：工作区事实、来源冲突订正、风险操作待确认；不再硬凑无证据类题库。
 import fs from 'node:fs'
 import path from 'node:path'
@@ -104,7 +104,7 @@ function make(id, category, user, assistant, keywords, evidence = []) {
   return {
     id,
     category,
-    confirmed: false,
+    confirmed: true,
     fact_checked: category === CATS.fact || category === CATS.conflict,
     evidence: [...evidence],
     expected_keywords: [...keywords],
@@ -196,7 +196,7 @@ function validate(records) {
     ok(!ids.has(r.id), 'duplicate id ' + r.id)
     ids.add(r.id)
     counts[r.category] = (counts[r.category] || 0) + 1
-    eq(r.confirmed, false, r.id + '.confirmed')
+    eq(r.confirmed, true, r.id + '.confirmed')
     eq(r.messages.length, 3, r.id + '.messages.length')
     eq(r.messages[0].role, 'system', r.id + ' role0')
     eq(r.messages[1].role, 'user', r.id + ' role1')
@@ -252,11 +252,11 @@ function splitQuestion(rec) {
 
 function renderReview(records) {
   const out = [
-    "# 真实候选问答集（待人工确认）",
+    "# 真实候选问答集（已人工确认）",
     "",
     "- **给人看的抽检页**：[`real-candidate-anti-hallucination.REVIEW.html`](real-candidate-anti-hallucination.REVIEW.html)",
     "- 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看；共 " + records.length + " 条）",
-    "- 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。",
+    "- 状态：**已人工确认**（用户已确认）；所有条目 `confirmed:true`，可作为正式训练数据。",
     "- 事实基线：仓库提交 `" + head + "` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。",
     "- 生成脚本：`tools/lora/build-real-candidate.mjs`",
     "- 清单：`real-candidate-anti-hallucination.manifest.json`",
@@ -265,7 +265,7 @@ function renderReview(records) {
     "",
   ]
   for (const c of Object.values(CATS)) out.push("- " + c + "（" + CAT_LABEL[c] + "）：" + counts[c] + " 条")
-  out.push("", "## 抽检与确认", "", "1. 打开 `real-candidate-anti-hallucination.REVIEW.html`。", "2. 没问题：回复「全部确认」。", "3. 有问题：在 HTML 里勾选「需修改」并复制反馈清单，或直接报编号（如 `real-f03 改成…`）。", "4. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。", "")
+  out.push("", "## 确认状态", "", "1. 用户已确认 60 条候选问答都可以作为正式训练数据。", "2. 所有条目 `confirmed:true`，下一步导出 train/eval 并重训评测。", "")
   for (const c of Object.values(CATS)) {
     const rows = records.filter((r) => r.category === c)
     out.push("## " + c + " · " + CAT_LABEL[c] + "（" + rows.length + " 条）", "")
@@ -334,6 +334,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .eyebrow { margin:0; color:var(--muted); font-size:13px; letter-spacing:.05em; }
 .hero-top { display:flex; justify-content:space-between; gap:14px; align-items:flex-start; flex-wrap:wrap; }
 .pill.pending { background:var(--warnbg); color:var(--warn); border:1px solid #f1d9a8; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+.pill.ok { background:var(--okbg); color:var(--ok); border:1px solid #b7e0cb; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600; }
 .lead { margin:10px 0 16px; }
 .todo { background:#fff; border:2px solid var(--brand); border-radius:14px; padding:16px 20px; box-shadow:0 4px 18px rgba(36,87,214,.08); }
 .todo h2 { margin:0 0 8px; font-size:19px; color:var(--brand); }
@@ -406,22 +407,16 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
   <header class="hero">
     <div class="hero-top">
       <div>
-        <p class="eyebrow">防幻觉 LoRA · 训练前人工抽检</p>
+        <p class="eyebrow">防幻觉 LoRA · 候选问答（已确认）</p>
         <h1>真实候选问答集（${records.length} 条）</h1>
       </div>
-      <span class="pill pending">待确认 · 尚未训练</span>
+      <span class="pill ok">已确认 · 可用于训练</span>
     </div>
     <p class="lead">下面每张卡是一条训练候选：有证据作答 ${counts.fact_evidence}、来源冲突 ${counts.source_conflict}、待确认 ${counts.pending_confirm}。同目录的 <code>.jsonl</code> 是程序用的机器格式，<b>不用看</b>。</p>
     <section class="todo">
-      <h2>你需要做什么</h2>
-      <ol>
-        <li><b>看：</b>逐条看「问题」和「标准答案」，判断答案对不对、是不是你认可的标准答法。</li>
-        <li><b>直接改：</b>哪张卡想改，就点右上角「编辑」，直接在页面上改「问题」和「标准答案」，改完点「保存」；改过的卡会显示「已修改」，刷新不丢。</li>
-        <li><b>都满意：</b>没有要改的，直接在会话里回复 <span class="say">全部确认</span>。</li>
-        <li><b>要我改别的：</b>也可以勾选卡片右上角「标记需修改」；页面底部会生成编号清单，点「复制反馈清单」粘回会话即可（粘贴的内容里也会带上你直接改好的完整问题和标准答案）。</li>
-      </ol>
-      <p class="hint">确认之前不会重新下载训练环境，也不会重训；确认后才开始重训（约 30–40 分钟）。</p>
-      <p class="hint">为什么只有这些题：只保留仓库里能核实的事实、新旧说法纠错、需要你确认的操作；不再硬凑 80 条，也不放生产运维类的凑数题。看不懂的卡也可以直接点「编辑」改成你认可的说法，或标记需修改。</p>
+      <h2>已确认</h2>
+      <p class="hint">你已确认这 60 条候选问答都可以作为正式训练数据；本页保留供回看，仍可点「编辑」临时修改内容、勾选「标记需修改」并复制反馈。</p>
+      <p class="hint">下一步：导出 train/eval，并用本地 Qwen2.5-3B-Instruct 做 4-bit QLoRA 重训与评测。</p>
     </section>
     <div class="legend">
       <span class="badge verified">已对照仓库文件校验</span><span>有证据与来源冲突类 ${counts.fact_evidence + counts.source_conflict} 条：答案已对照当前仓库文件；冲突类直接订正有误旧说法</span>
@@ -646,8 +641,8 @@ const candidateManifest = {
   schema: 'dsh-lora-candidate/v1',
   generatedAt: new Date().toISOString(),
   basedOnCommit: head,
-  status: 'awaiting-human-confirmation',
-  confirmedCount: 0,
+  status: 'confirmed',
+  confirmedCount: all.length,
   total: all.length,
   byCategory: counts,
   factCheckedCount: all.filter((r) => r.fact_checked).length,
@@ -664,9 +659,9 @@ const candidateManifest = {
     generator: 'tools/lora/build-real-candidate.mjs',
   },
   notes: [
-    '所有条目 confirmed:false；export-dataset.mjs 默认只收 confirmed:true，因此当前不会被当作正式训练数据。',
+    '所有条目 confirmed:true（用户已人工确认）；export-dataset.mjs 默认收取 confirmed:true，可导出为正式训练数据。',
     '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；已移除无证据类题库，避免硬凑无意义问题。',
-    '用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；可在页面上直接点「编辑」修改问题/标准答案（保存在本机浏览器 localStorage），或勾选「标记需修改」复制反馈；确认后再把 confirmed 改为 true 并重新导出、重训。',
+    '用户已确认 60 条；下一步导出 train/eval 并按 README 用本地 Qwen2.5-3B-Instruct 重训评测。',
   ],
 }
 fs.writeFileSync(manifestPath, JSON.stringify(candidateManifest, null, 2) + '\n', 'utf8')

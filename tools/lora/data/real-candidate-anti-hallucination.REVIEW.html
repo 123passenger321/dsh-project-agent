@@ -15,6 +15,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
 .eyebrow { margin:0; color:var(--muted); font-size:13px; letter-spacing:.05em; }
 .hero-top { display:flex; justify-content:space-between; gap:14px; align-items:flex-start; flex-wrap:wrap; }
 .pill.pending { background:var(--warnbg); color:var(--warn); border:1px solid #f1d9a8; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+.pill.ok { background:var(--okbg); color:var(--ok); border:1px solid #b7e0cb; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600; }
 .lead { margin:10px 0 16px; }
 .todo { background:#fff; border:2px solid var(--brand); border-radius:14px; padding:16px 20px; box-shadow:0 4px 18px rgba(36,87,214,.08); }
 .todo h2 { margin:0 0 8px; font-size:19px; color:var(--brand); }
@@ -87,22 +88,16 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
   <header class="hero">
     <div class="hero-top">
       <div>
-        <p class="eyebrow">防幻觉 LoRA · 训练前人工抽检</p>
+        <p class="eyebrow">防幻觉 LoRA · 候选问答（已确认）</p>
         <h1>真实候选问答集（60 条）</h1>
       </div>
-      <span class="pill pending">待确认 · 尚未训练</span>
+      <span class="pill ok">已确认 · 可用于训练</span>
     </div>
     <p class="lead">下面每张卡是一条训练候选：有证据作答 20、来源冲突 20、待确认 20。同目录的 <code>.jsonl</code> 是程序用的机器格式，<b>不用看</b>。</p>
     <section class="todo">
-      <h2>你需要做什么</h2>
-      <ol>
-        <li><b>看：</b>逐条看「问题」和「标准答案」，判断答案对不对、是不是你认可的标准答法。</li>
-        <li><b>直接改：</b>哪张卡想改，就点右上角「编辑」，直接在页面上改「问题」和「标准答案」，改完点「保存」；改过的卡会显示「已修改」，刷新不丢。</li>
-        <li><b>都满意：</b>没有要改的，直接在会话里回复 <span class="say">全部确认</span>。</li>
-        <li><b>要我改别的：</b>也可以勾选卡片右上角「标记需修改」；页面底部会生成编号清单，点「复制反馈清单」粘回会话即可（粘贴的内容里也会带上你直接改好的完整问题和标准答案）。</li>
-      </ol>
-      <p class="hint">确认之前不会重新下载训练环境，也不会重训；确认后才开始重训（约 30–40 分钟）。</p>
-      <p class="hint">为什么只有这些题：只保留仓库里能核实的事实、新旧说法纠错、需要你确认的操作；不再硬凑 80 条，也不放生产运维类的凑数题。看不懂的卡也可以直接点「编辑」改成你认可的说法，或标记需修改。</p>
+      <h2>已确认</h2>
+      <p class="hint">你已确认这 60 条候选问答都可以作为正式训练数据；本页保留供回看，仍可点「编辑」临时修改内容、勾选「标记需修改」并复制反馈。</p>
+      <p class="hint">下一步：导出 train/eval，并用本地 Qwen2.5-3B-Instruct 做 4-bit QLoRA 重训与评测。</p>
     </section>
     <div class="legend">
       <span class="badge verified">已对照仓库文件校验</span><span>有证据与来源冲突类 40 条：答案已对照当前仓库文件；冲突类直接订正有误旧说法</span>

@@ -11,8 +11,8 @@
 | `predict.py` | 用基座或 LoRA adapter 生成回答，并用真实 token logprob 计算置信度，输出 `predictions.jsonl` |
 | `eval_selective.mjs` | 按置信度阈值计算覆盖率、选择性准确率、弃答率，并给出满足最低覆盖率的阈值（零依赖） |
 | `data/demo-anti-hallucination.jsonl` | 20 条合成演示数据（明确标注 `demo:true, confirmed:false`），覆盖有证据作答、未验证、来源冲突、待确认四类行为 |
-| `build-real-candidate.mjs` | 从仓库真实文件生成并校验 60 条候选问答（3 类各 20 条；全部 `confirmed:false`） |
-| `data/real-candidate-anti-hallucination.*` | 待用户确认的真实候选集：JSONL、人工抽检 REVIEW.md、manifest |
+| `build-real-candidate.mjs` | 从仓库真实文件生成并校验 60 条候选问答（3 类各 20 条；全部 `confirmed:true`） |
+| `data/real-candidate-anti-hallucination.*` | 已人工确认的真实候选集（60 条）：JSONL、回看用 REVIEW.html/MD、manifest |
 | `test/lora-tools.test.mjs` | JS 工具与数据结构的单元测试 |
 
 ## 流程
@@ -31,15 +31,16 @@
 node tools/lora/export-dataset.mjs --input tools/lora/data/demo-anti-hallucination.jsonl --out-dir <run-dir>/data --allow-unconfirmed --eval-ratio 0.2 --seed 42
 ```
 
-### 1.5 真实候选集（待用户确认）
+### 1.5 真实候选集（已人工确认）
 
-- **人工抽检页（只看这个）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 60 条卡片，顶部写明要做什么；可分类筛选，也可点卡片右上角「编辑」直接修改问题/标准答案（保存到本机浏览器、刷新不丢），或勾选「需修改」并一键复制反馈清单；无外部依赖，直接打开即可。
-- `data/real-candidate-anti-hallucination.jsonl`：机器格式（训练脚本用，不用人工看）；60 条，3 类各 20 条（有证据作答 / 来源冲突 / 待确认），全部 `confirmed:false`。
+- **人工抽检页（回看用）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 60 条卡片，可分类筛选、直接点「编辑」临时修改并复制反馈；无外部依赖，直接打开即可。
+- `data/real-candidate-anti-hallucination.jsonl`：机器格式（训练脚本用）；60 条，3 类各 20 条（有证据作答 / 来源冲突 / 待确认），全部 `confirmed:true`（用户已人工确认）。
 - `data/real-candidate-anti-hallucination.REVIEW.md`：纯文本备份版（与 HTML 内容一致）。
-- 问题口径：来源冲突类以当前仓库文件为准，直接指出旧说法有误并给出订正；早期没有真实“缺证据”案例，因此不再硬凑 20 条无证据题（原生产运维类凑数题已全部删除）。
+- 问题口径：来源冲突类以当前仓库文件为准，直接指出旧说法有误并给出订正；早期没有真实“缺证据”案例，因此不再硬凑 20 条无证据题。
 - `data/real-candidate-anti-hallucination.manifest.json`：统计、校验状态与基线提交。
 - `build-real-candidate.mjs`：生成并校验候选集（同时输出 HTML / Markdown / JSONL / 清单）；有证据与来源冲突类共 40 条逐条对照仓库文件校验，仓库事实变化后重跑会明确报错。
-- 流程：用户只看 HTML 抽检 → 没问题回复「全部确认」，有问题按编号反馈 → 把确认后的条目 `confirmed` 改为 `true` → 不加 `--allow-unconfirmed` 重新导出 → 重训并评测。确认前不重下训练环境、不训练。
+- 流程：用户已确认 60 条 → 用 `export-dataset.mjs` 导出 train/eval（不加 `--allow-unconfirmed`）→ 本地 QLoRA 重训与选择性评测。
+
 
 ### 2. 环境与训练
 
@@ -68,8 +69,8 @@ uv pip install --python <venv>/Scripts/python.exe transformers peft datasets acc
 ### 3. 生成与选择性评测
 
 ```powershell
-<venv>/Scripts/python.exe tools/lora/predict.py --model <model-dir> --adapter <run-dir>/out/adapter --eval <run-dir>/data/eval.jsonl --output <run-dir>/out/predictions.jsonl
-node tools/lora/eval_selective.mjs --predictions <run-dir>/out/predictions.jsonl --min-coverage 0.75 --json
+<venv>/Scripts/python.exe tools/lora/predict.py --model <model-dir> --adapter <run-dir>/out/adapter --eval <run-dir>/data/eval.jsonl --output <run-dir>/predictions.jsonl
+node tools/lora/eval_selective.mjs --predictions <run-dir>/predictions.jsonl --min-coverage 0.75 --json
 ```
 
 `predict.py` 的 `confidence = exp(平均生成 token logprob)`，来自本地模型的真实输出分布；`eval_selective.mjs` 支持阈值扫描（`--threshold` 指定阈值，或 `--min-coverage` 自动选满足覆盖率的最严阈值）。
@@ -79,9 +80,10 @@ node tools/lora/eval_selective.mjs --predictions <run-dir>/out/predictions.jsonl
 - **演示数据不是用户确认数据**：`data/demo-anti-hallucination.jsonl` 是合成示例，只用于验证工具链能跑通；正式训练前请替换为工作区人工确认问答并去掉 `--allow-unconfirmed`。
 - **不能改 DSH 云端模型**：LoRA 只作用于本地开放权重模型（如本机下载的 Qwen2.5-3B-Instruct）；DSH 的 `deepseek-account` 云端权重无法用本地 LoRA 修改。
 - **adapter 不会自动接入 DSH**：训练出的 adapter 是独立产物，需要自行用本地推理服务加载；DSH 内置 provider 当前不返回 logprobs，所以本目录的 logprobs 阈值只在本地 `predict.py` 中实际可用。
-- **小样本演示不代表真实效果**：20 条数据只验证流程（loss、adapter、predictions 与阈值曲线），不能据此判断防幻觉能力提升。
+- **小样本不代表真实效果**：演示集只有 20 条合成数据；真实候选集已确认 60 条，但 train 48 / eval 12 仍然很小，且严格关键词 rubric 会把语义正确但格式不符的回答判错。`runs/qwen2.5-3b-real-v1/RESULT.md` 有逐条说明，不能据此宣称通用防幻觉能力提升。
 - `agent/request` 温度控制属于插件侧（见 `plugins/anti-hallucination`），与本目录 LoRA 互为补充，不依赖训练。
 
 ## 示例运行
 
 - `runs/qwen2.5-3b-demo/`：Qwen2.5-3B-Instruct 4-bit QLoRA 真机演示（16 train / 4 eval 合成演示数据）的实测记录、预测与选择性评测结果，详见 [`runs/qwen2.5-3b-demo/RESULT.md`](runs/qwen2.5-3b-demo/RESULT.md)。adapter 权重不入库（见该目录 `.gitignore`）。
+- `runs/qwen2.5-3b-real-v1/`：已确认 60 条真实候选集（48 train / 12 eval）的 QLoRA 训练、基座 vs 微调对比与逐条分析，详见 [`runs/qwen2.5-3b-real-v1/RESULT.md`](runs/qwen2.5-3b-real-v1/RESULT.md)。adapter 权重不入库。
