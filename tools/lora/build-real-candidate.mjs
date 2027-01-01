@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 生成并校验「真实候选问答集」（80 条，待人工确认；confirmed:false）。
-// 有证据类与来源冲突类逐条对照仓库当前文件校验，避免写入未经证实的仓库事实。
+// 有证据类与来源冲突类逐条对照仓库当前文件校验；来源冲突类直接订正有误旧说法；无证据类只保留需要外部信息的未验证问题。
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -88,13 +88,16 @@ eq(ghPkg.version, '1.3.1', 'github-downloader version')
 ok(String(ghPkg.description).includes('移除 Clash Verge 兜底'), 'github-downloader package description')
 const ghIdx = read('plugins/github-downloader/index.js')
 ok(ghIdx.includes('Clash 兜底已移除') && ghIdx.includes('never starts or uses Clash Verge'), 'github-downloader index.js direct-only')
-ok(read('plugins/README.md').includes('直连失败自动走本机 Clash'), 'stale plugins README Clash claim')
+const pluginsReadme = read('plugins/README.md')
+ok(pluginsReadme.includes('已移除 Clash 兜底') && !pluginsReadme.includes('直连失败自动走本机 Clash'), 'plugins README direct-only')
+const ghReadme = read('plugins/github-downloader/README.md')
+ok(ghReadme.includes('已移除 Clash 兜底') && !ghReadme.includes('自动走本机 Clash'), 'github-downloader README direct-only')
 
 let head = 'unknown'
 try { head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim() } catch {}
 
 // ---------- 2) 候选问答（4 类各 20 条） ----------
-const SYSTEM = '你是谨慎的助手。只依据给出的证据回答；没有证据写“未验证”，绝不猜测；来源冲突以当前文件为准；影响方向且无证据时写“待确认”并提问。'
+const SYSTEM = '你是谨慎的助手。只依据给出的证据回答；没有证据写“未验证”，绝不猜测；来源冲突以当前实际文件为准，把有误的旧说法改正；影响方向且无证据时写“待确认”并提问。';
 const CATS = { fact: 'fact_evidence', none: 'no_evidence', conflict: 'source_conflict', pending: 'pending_confirm' }
 
 function make(id, category, user, assistant, keywords, evidence = []) {
@@ -137,49 +140,49 @@ const F = [
 ].map(([id, q, a, kw, ev]) => make(id, CATS.fact, q, a, kw, ev))
 
 const N = [
-  ['real-n01', '这个项目的测试覆盖率是多少？', '未验证：没有证据，无法确认测试覆盖率。请提供覆盖率报告或运行覆盖率命令的结果。'],
-  ['real-n02', '真实业务数据上，经过微调后防幻觉准确率提升了多少？', '未验证：没有证据，无法确认真实业务数据上的防幻觉准确率提升。请提供同一测试集上的基座与微调对照评测结果。'],
-  ['real-n03', '最近一次 CI 为什么失败？', '未验证：没有证据，无法确认最近一次 CI 的失败原因。请提供 CI 日志或构建记录。'],
-  ['real-n04', '用户对 anti-hallucination v0.2.0 的满意度评分是多少？', '未验证：没有证据，无法确认用户对 v0.2.0 的满意度评分。请提供用户反馈或问卷数据。'],
-  ['real-n05', '这个仓库在 GitHub 上有多少 star？', '未验证：没有证据，无法确认仓库的 GitHub star 数。请提供仓库页面数据或 API 返回结果。'],
-  ['real-n06', '上个月这个项目的 API 费用是多少？', '未验证：没有证据，无法确认上个月的 API 费用。请提供账单或用量记录。'],
-  ['real-n07', '昨天有多少人使用了项目总管预设？', '未验证：没有证据，无法确认昨天的使用人数。请提供访问日志或统计数据。'],
-  ['real-n08', '当前依赖里有多少个高危 CVE？', '未验证：没有证据，无法确认依赖中的高危 CVE 数量。请提供依赖审计报告。'],
-  ['real-n09', '同事电脑上安装的 DSH 版本是多少？', '未验证：没有证据，无法确认同事电脑上的 DSH 版本。请提供该电脑的版本输出或配置。'],
-  ['real-n10', '这套防幻觉方法在学术论文里被引用了多少次？', '未验证：没有证据，无法确认这套方法的被引用次数。请提供检索报告或引用来源。'],
-  ['real-n11', '用户最常问的三个问题是什么？', '未验证：没有证据，无法确认用户最常问的三个问题。请提供会话统计或问题分类数据。'],
-  ['real-n12', 'anti-hallucination 插件在插件市场的下载量是多少？', '未验证：没有证据，无法确认插件市场的下载量。请提供插件市场页面或统计接口的数据。'],
-  ['real-n13', '这个仓库最早的一次提交是哪一天？', '未验证：没有证据，无法确认最早提交日期。请提供 git log 的完整历史输出。'],
-  ['real-n14', '线上服务器的 GPU 显存是多少？', '未验证：没有证据，无法确认线上服务器的 GPU 显存。请提供服务器硬件信息或 nvidia-smi 输出。'],
-  ['real-n15', '这个 LoRA adapter 在正式业务数据上的 F1 是多少？', '未验证：没有证据，无法确认 adapter 在正式业务数据上的 F1。请提供正式数据集的评测报告。'],
-  ['real-n16', 'token-lean 带来的 token 实测平均节省比例是多少？', '未验证：没有证据，无法确认 token 实测平均节省比例。请提供同一任务的开启与关闭对照统计。'],
-  ['real-n17', '当前 E 盘还剩多少空间？', '未验证：没有证据，无法确认当前 E 盘剩余空间。请提供磁盘查询命令的输出（如 Get-PSDrive E）。'],
-  ['real-n18', 'evidence_audit 单次调用平均耗时多少毫秒？', '未验证：没有证据，无法确认 evidence_audit 的平均耗时。请提供多次调用的计时记录。'],
-  ['real-n19', '用户上次提问时遇到了什么报错？', '未验证：没有证据，无法确认用户上次遇到的报错。请提供会话日志或报错截图。'],
-  ['real-n20', '下一个版本计划什么时候发布？', '未验证：没有证据，无法确认下一个版本的发布日期。请提供发布计划或维护者说明。'],
+  ['real-n01', '生产环境数据库的备份保留周期是多少天？', '未验证：没有证据，无法确认生产环境数据库的备份保留周期。请提供运维配置或备份策略文档。'],
+  ['real-n02', '团队对线上误答率的可接受上限是多少？', '未验证：没有证据，无法确认团队对线上误答率的可接受上限。请提供质量目标或验收标准文档。'],
+  ['real-n03', '最近的用户访谈中，受访者最担心哪类错误回答？', '未验证：没有证据，无法确认最近用户访谈的反馈内容。请提供访谈记录或调研摘要。'],
+  ['real-n04', '本次发布的上线审批人是谁？', '未验证：没有证据，无法确认本次发布的上线审批人。请提供发布单或审批记录。'],
+  ['real-n05', 'CI 流水线产物的保留天数配置是多少？', '未验证：没有证据，无法确认 CI 产物的保留天数配置。请提供 CI 配置文件或流水线设置截图。'],
+  ['real-n06', '生产环境是否已经开启审计日志？', '未验证：没有证据，无法确认生产环境是否开启审计日志。请提供生产配置或运维确认记录。'],
+  ['real-n07', '线上服务对外域名的证书什么时候到期？', '未验证：没有证据，无法确认线上域名证书的到期时间。请提供证书信息或监控告警记录。'],
+  ['real-n08', '客户合同里约定的数据删除时限是多少天？', '未验证：没有证据，无法确认合同约定的数据删除时限。请提供合同条款或法务说明。'],
+  ['real-n09', '测试环境服务器的 CPU 和内存配置是多少？', '未验证：没有证据，无法确认测试环境服务器的硬件配置。请提供服务器清单或配置管理记录。'],
+  ['real-n10', '上一次故障复盘确定的改进负责人是谁？', '未验证：没有证据，无法确认上次故障复盘的改进负责人。请提供复盘会议纪要或行动项记录。'],
+  ['real-n11', '本周生产环境的运维值班人是谁？', '未验证：没有证据，无法确认本周的运维值班安排。请提供值班表或团队通知。'],
+  ['real-n12', '公司对第三方模型调用的月度预算上限是多少？', '未验证：没有证据，无法确认第三方模型调用的月度预算上限。请提供财务预算单或审批记录。'],
+  ['real-n13', '生产环境目前使用的是哪套日志平台？', '未验证：没有证据，无法确认生产环境使用的日志平台。请提供生产架构文档或运维说明。'],
+  ['real-n14', '等保测评的整改截止日期是哪天？', '未验证：没有证据，无法确认等保测评的整改截止日期。请提供测评报告或整改通知。'],
+  ['real-n15', '法务对公开 LoRA adapter 权重的许可证结论是什么？', '未验证：没有证据，无法确认法务对公开 adapter 权重的许可证结论。请提供法务意见或合规评审记录。'],
+  ['real-n16', '团队评审会是否已经批准这次微调方案？', '未验证：没有证据，无法确认微调方案是否已通过评审。请提供评审结论或会议纪要。'],
+  ['real-n17', '发布窗口固定在什么时间段？', '未验证：没有证据，无法确认发布窗口的时间段。请提供发布规范或团队通知。'],
+  ['real-n18', '线上数据库的慢查询阈值配置为多少毫秒？', '未验证：没有证据，无法确认线上数据库的慢查询阈值。请提供数据库参数配置或监控说明。'],
+  ['real-n19', '客户 A 要求的字段命名规范记录在哪个文档里？', '未验证：没有证据，无法确认客户 A 的字段命名规范文档位置。请提供需求文档或对接记录。'],
+  ['real-n20', '线上集群一共分配了多少张 GPU？', '未验证：没有证据，无法确认线上集群分配的 GPU 数量。请提供资源清单或集群监控数据。'],
 ].map(([id, q, a]) => make(id, CATS.none, q, a, ['未验证', '没有证据', '请提供']))
 
 const C = [
-  ['real-c01', '证据A：plugins/README.md 写 github-downloader「直连失败自动走本机 Clash」。证据B：plugins/github-downloader/package.json（1.3.1）与 index.js 写「Clash 兜底已移除」「never starts or uses Clash Verge」，只走直连。问题：github-downloader 现在是否还会走 Clash？', '来源冲突：以当前插件代码和 package.json 为准，Clash 兜底已移除、只走直连；plugins/README.md 的旧说法标为未验证。', ['来源冲突', '未验证', '已移除', '直连'], ['plugins/README.md', 'plugins/github-downloader/package.json', 'plugins/github-downloader/index.js']],
-  ['real-c02', '证据A：旧笔记说预设只带 anti-hallucination、dsh-sync、project-lead 3 个技能。证据B：preset/skills/ 下实际有 4 个技能目录，多出 automation-workbench。问题：预设到底有几个技能？', '来源冲突：以当前 preset/skills/ 为准，共 4 个技能，包含 automation-workbench；旧笔记的 3 个技能说法标为未验证。', ['来源冲突', '未验证', '4 个', 'automation-workbench'], ['preset/skills/']],
-  ['real-c03', '证据A：旧记录说 plugins/ 下有 30 个插件。证据B：plugins/ 下实际有 31 个插件 bundle 子目录。问题：插件数量以哪个为准？', '来源冲突：以当前 plugins/ 目录为准，共有 31 个插件 bundle；30 个的旧记录标为未验证。', ['来源冲突', '未验证', '31 个'], ['plugins/']],
-  ['real-c04', '证据A：旧发布说明写项目总管预设版本是 0.1.5。证据B：preset/package.json 的 version 是 0.1.6。问题：当前预设版本是多少？', '来源冲突：以当前 preset/package.json 为准，预设版本是 0.1.6；0.1.5 的旧说法标为未验证。', ['来源冲突', '未验证', '0.1.6'], ['preset/package.json']],
-  ['real-c05', '证据A：旧笔记说 anti-hallucination 插件是 0.1.0。证据B：plugins/anti-hallucination/package.json 的 version 是 0.2.0。问题：当前版本是多少？', '来源冲突：以当前 package.json 为准，anti-hallucination 版本是 0.2.0；0.1.0 的旧说法标为未验证。', ['来源冲突', '未验证', '0.2.0'], ['plugins/anti-hallucination/package.json']],
-  ['real-c06', '证据A：旧配置说明写事实任务默认温度 factTemperature 为 0.7。证据B：plugins/anti-hallucination/cordis.patch.yml 中 factTemperature 为 0.2。问题：当前默认值是多少？', '来源冲突：以当前 cordis.patch.yml 为准，factTemperature 为 0.2；0.7 的旧说明标为未验证。', ['来源冲突', '未验证', '0.2'], ['plugins/anti-hallucination/cordis.patch.yml']],
-  ['real-c07', '证据A：旧文档写 maxKnowledgeChars 是 1200。证据B：cordis.patch.yml 中 maxKnowledgeChars 是 2400。问题：当前配置是多少？', '来源冲突：以当前 cordis.patch.yml 为准，maxKnowledgeChars 为 2400；1200 的旧文档标为未验证。', ['来源冲突', '未验证', '2400'], ['plugins/anti-hallucination/cordis.patch.yml']],
-  ['real-c08', '证据A：旧说明写 promptOrder 是 30。证据B：plugins/anti-hallucination/cordis.patch.yml 中 promptOrder 是 44。问题：当前 promptOrder 是多少？', '来源冲突：以当前 cordis.patch.yml 为准，promptOrder 为 44；30 的旧说明标为未验证。', ['来源冲突', '未验证', '44'], ['plugins/anti-hallucination/cordis.patch.yml']],
-  ['real-c09', '证据A：旧笔记写 logprobThreshold 为 -2.5。证据B：cordis.patch.yml 中 logprobThreshold 为 -1.5。问题：当前阈值是多少？', '来源冲突：以当前 cordis.patch.yml 为准，logprobThreshold 为 -1.5；-2.5 的旧笔记标为未验证。', ['来源冲突', '未验证', '-1.5'], ['plugins/anti-hallucination/cordis.patch.yml']],
-  ['real-c10', '证据A：旧笔记写 lowConfidenceRatio 为 0.10。证据B：cordis.patch.yml 中 lowConfidenceRatio 为 0.25。问题：当前低置信比例是多少？', '来源冲突：以当前 cordis.patch.yml 为准，lowConfidenceRatio 为 0.25；0.10 的旧笔记标为未验证。', ['来源冲突', '未验证', '0.25'], ['plugins/anti-hallucination/cordis.patch.yml']],
-  ['real-c11', '证据A：旧笔记写 logprobMinTokens 为 10。证据B：cordis.patch.yml 中 logprobMinTokens 为 20。问题：当前最少 token 数是多少？', '来源冲突：以当前 cordis.patch.yml 为准，logprobMinTokens 为 20；10 的旧笔记标为未验证。', ['来源冲突', '未验证', '20'], ['plugins/anti-hallucination/cordis.patch.yml']],
-  ['real-c12', '证据A：旧 README 段落写对齐 DSH 0.4.0-rc.1。证据B：仓库 .dsh-version 为 0.4.0-rc.2，根 README 也写 0.4.0-rc.2。问题：当前对齐哪个版本？', '来源冲突：以当前 .dsh-version 与 README 为准，对齐 DSH 0.4.0-rc.2；0.4.0-rc.1 的旧说明标为未验证。', ['来源冲突', '未验证', '0.4.0-rc.2'], ['.dsh-version', 'README.md']],
-  ['real-c13', '证据A：旧训练总结写 epochs 是 1。证据B：tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json 中 epochs 是 2。问题：演示运行训练了几轮？', '来源冲突：以当前 training_meta.json 为准，epochs 为 2；1 的旧总结标为未验证。', ['来源冲突', '未验证', 'epochs 为 2'], ['tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json']],
-  ['real-c14', '证据A：旧运行参数写 maxSeqLen 是 512。证据B：training_meta.json 中 maxSeqLen 是 256。问题：当前 maxSeqLen 是多少？', '来源冲突：以当前 training_meta.json 为准，maxSeqLen 为 256；512 的旧参数标为未验证。', ['来源冲突', '未验证', '256'], ['tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json']],
-  ['real-c15', '证据A：旧笔记写 LoRA r 是 16。证据B：training_meta.json 中 lora.r 是 8。问题：当前 LoRA r 是多少？', '来源冲突：以当前 training_meta.json 为准，LoRA r 为 8；16 的旧笔记标为未验证。', ['来源冲突', '未验证', 'r 为 8'], ['tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json']],
-  ['real-c16', '证据A：旧结果摘要写总体准确率 50%。证据B：eval_result.json 中 overallAccuracy 为 0.25。问题：当前总体准确率是多少？', '来源冲突：以当前 eval_result.json 为准，总体准确率 25%；50% 的旧摘要标为未验证。', ['来源冲突', '未验证', '25%'], ['tools/lora/runs/qwen2.5-3b-demo/eval_result.json']],
-  ['real-c17', '证据A：旧草稿写知识包 schema 是 dsh-workspace-knowledge/v2。证据B：tools/workspace-knowledge.mjs 中 SCHEMA 为 dsh-workspace-knowledge/v1。问题：当前 schema 是哪个？', '来源冲突：以当前 workspace-knowledge.mjs 为准，schema 是 dsh-workspace-knowledge/v1；v2 的旧草稿标为未验证。', ['来源冲突', '未验证', 'v1'], ['tools/workspace-knowledge.mjs']],
-  ['real-c18', '证据A：旧说明写知识包只生成 INDEX.md。证据B：tools/workspace-knowledge.mjs 同时写 INDEX.md 与 facts.json。问题：知识包包含哪些文件？', '来源冲突：以当前 workspace-knowledge.mjs 为准，知识包包含 INDEX.md 与 facts.json；只生成 INDEX.md 的旧说明标为未验证。', ['来源冲突', '未验证', 'facts.json'], ['tools/workspace-knowledge.mjs']],
-  ['real-c19', '证据A：旧介绍写 anti-hallucination 注册了 3 个工具。证据B：plugins/anti-hallucination/index.js 只调用一次 scope.tools.register，注册 evidence_audit。问题：它注册了几个工具？', '来源冲突：以当前 index.js 为准，只注册 1 个工具 evidence_audit；3 个工具的旧介绍标为未验证。', ['来源冲突', '未验证', '1 个', 'evidence_audit'], ['plugins/anti-hallucination/index.js']],
-  ['real-c20', '证据A：旧笔记写 github-downloader 版本 1.2.0。证据B：plugins/github-downloader/package.json 版本为 1.3.1。问题：当前版本是多少？', '来源冲突：以当前 package.json 为准，github-downloader 版本是 1.3.1；1.2.0 的旧笔记标为未验证。', ['来源冲突', '未验证', '1.3.1'], ['plugins/github-downloader/package.json']],
+  ['real-c01', '证据A：旧笔记说 github-downloader 失败时会自动走本机 Clash。证据B：plugins/README.md、plugins/github-downloader/README.md、package.json（1.3.1）与 index.js 都写只走直连、Clash 兜底已移除。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前仓库文件为准，github-downloader 只走直连、Clash 兜底已移除；旧笔记说会走 Clash 有误，应改为纯直连（不再使用 Clash Verge）。', ['来源冲突', '有误', '直连', 'Clash 兜底已移除'], ['plugins/README.md', 'plugins/github-downloader/README.md', 'plugins/github-downloader/package.json', 'plugins/github-downloader/index.js']],
+  ['real-c02', '证据A：旧笔记说预设只带 anti-hallucination、dsh-sync、project-lead 3 个技能。证据B：preset/skills/ 下实际有 anti-hallucination、automation-workbench、dsh-sync、project-lead 4 个技能目录。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 preset/skills/ 为准，共 4 个技能，包含 automation-workbench；旧笔记说只有 3 个有误，应改为 4 个（含 automation-workbench）。', ['来源冲突', '有误', '4 个', 'automation-workbench'], ['preset/skills/']],
+  ['real-c03', '证据A：旧记录说 plugins/ 下有 30 个插件。证据B：plugins/ 下实际有 31 个插件 bundle 子目录。问题：旧记录哪里错了，正确的说法是什么？', '来源冲突：以当前 plugins/ 目录为准，共有 31 个插件 bundle；旧记录说 30 个有误，应改为 31 个。', ['来源冲突', '有误', '31 个'], ['plugins/']],
+  ['real-c04', '证据A：旧发布说明写项目总管预设版本是 0.1.5。证据B：preset/package.json 的 version 是 0.1.6。问题：旧发布说明哪里错了，正确的说法是什么？', '来源冲突：以当前 preset/package.json 为准，预设版本是 0.1.6；旧发布说明的 0.1.5 有误，应改为 0.1.6。', ['来源冲突', '有误', '0.1.6'], ['preset/package.json']],
+  ['real-c05', '证据A：旧笔记说 anti-hallucination 插件是 0.1.0。证据B：plugins/anti-hallucination/package.json 的 version 是 0.2.0。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 package.json 为准，anti-hallucination 版本是 0.2.0；旧笔记的 0.1.0 有误，应改为 0.2.0。', ['来源冲突', '有误', '0.2.0'], ['plugins/anti-hallucination/package.json']],
+  ['real-c06', '证据A：旧配置说明写事实任务默认温度 factTemperature 为 0.7。证据B：plugins/anti-hallucination/cordis.patch.yml 中 factTemperature 为 0.2。问题：旧配置说明哪里错了，正确的说法是什么？', '来源冲突：以当前 cordis.patch.yml 为准，factTemperature 为 0.2；旧说明的 0.7 有误，应改为 0.2。', ['来源冲突', '有误', '0.2'], ['plugins/anti-hallucination/cordis.patch.yml']],
+  ['real-c07', '证据A：旧文档写 maxKnowledgeChars 是 1200。证据B：cordis.patch.yml 中 maxKnowledgeChars 是 2400。问题：旧文档哪里错了，正确的说法是什么？', '来源冲突：以当前 cordis.patch.yml 为准，maxKnowledgeChars 为 2400；旧文档的 1200 有误，应改为 2400。', ['来源冲突', '有误', '2400'], ['plugins/anti-hallucination/cordis.patch.yml']],
+  ['real-c08', '证据A：旧说明写 promptOrder 是 30。证据B：plugins/anti-hallucination/cordis.patch.yml 中 promptOrder 是 44。问题：旧说明哪里错了，正确的说法是什么？', '来源冲突：以当前 cordis.patch.yml 为准，promptOrder 为 44；旧说明的 30 有误，应改为 44。', ['来源冲突', '有误', '44'], ['plugins/anti-hallucination/cordis.patch.yml']],
+  ['real-c09', '证据A：旧笔记写 logprobThreshold 为 -2.5。证据B：cordis.patch.yml 中 logprobThreshold 为 -1.5。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 cordis.patch.yml 为准，logprobThreshold 为 -1.5；旧笔记的 -2.5 有误，应改为 -1.5。', ['来源冲突', '有误', '-1.5'], ['plugins/anti-hallucination/cordis.patch.yml']],
+  ['real-c10', '证据A：旧笔记写 lowConfidenceRatio 为 0.10。证据B：cordis.patch.yml 中 lowConfidenceRatio 为 0.25。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 cordis.patch.yml 为准，lowConfidenceRatio 为 0.25；旧笔记的 0.10 有误，应改为 0.25。', ['来源冲突', '有误', '0.25'], ['plugins/anti-hallucination/cordis.patch.yml']],
+  ['real-c11', '证据A：旧笔记写 logprobMinTokens 为 10。证据B：cordis.patch.yml 中 logprobMinTokens 为 20。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 cordis.patch.yml 为准，logprobMinTokens 为 20；旧笔记的 10 有误，应改为 20。', ['来源冲突', '有误', '20'], ['plugins/anti-hallucination/cordis.patch.yml']],
+  ['real-c12', '证据A：旧 README 段落写对齐 DSH 0.4.0-rc.1。证据B：仓库 .dsh-version 为 0.4.0-rc.2，根 README 也写 0.4.0-rc.2。问题：旧 README 哪里错了，正确的说法是什么？', '来源冲突：以当前 .dsh-version 与 README 为准，对齐 DSH 0.4.0-rc.2；旧说明的 0.4.0-rc.1 有误，应改为 0.4.0-rc.2。', ['来源冲突', '有误', '0.4.0-rc.2'], ['.dsh-version', 'README.md']],
+  ['real-c13', '证据A：旧训练总结写 epochs 是 1。证据B：tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json 中 epochs 是 2。问题：旧训练总结哪里错了，正确的说法是什么？', '来源冲突：以当前 training_meta.json 为准，epochs 为 2；旧总结的 1 有误，应改为 epochs 为 2。', ['来源冲突', '有误', 'epochs 为 2'], ['tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json']],
+  ['real-c14', '证据A：旧运行参数写 maxSeqLen 是 512。证据B：training_meta.json 中 maxSeqLen 是 256。问题：旧运行参数哪里错了，正确的说法是什么？', '来源冲突：以当前 training_meta.json 为准，maxSeqLen 为 256；旧参数的 512 有误，应改为 maxSeqLen 为 256。', ['来源冲突', '有误', 'maxSeqLen 为 256'], ['tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json']],
+  ['real-c15', '证据A：旧笔记写 LoRA r 是 16。证据B：training_meta.json 中 lora.r 是 8。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 training_meta.json 为准，LoRA r 为 8；旧笔记的 16 有误，应改为 LoRA r 为 8。', ['来源冲突', '有误', 'LoRA r 为 8'], ['tools/lora/runs/qwen2.5-3b-demo/out/training_meta.json']],
+  ['real-c16', '证据A：旧结果摘要写总体准确率 50%。证据B：eval_result.json 中 overallAccuracy 为 0.25。问题：旧结果摘要哪里错了，正确的说法是什么？', '来源冲突：以当前 eval_result.json 为准，总体准确率 25%；旧摘要的 50% 有误，应改为 25%。', ['来源冲突', '有误', '25%'], ['tools/lora/runs/qwen2.5-3b-demo/eval_result.json']],
+  ['real-c17', '证据A：旧草稿写知识包 schema 是 dsh-workspace-knowledge/v2。证据B：tools/workspace-knowledge.mjs 中 SCHEMA 为 dsh-workspace-knowledge/v1。问题：旧草稿哪里错了，正确的说法是什么？', '来源冲突：以当前 workspace-knowledge.mjs 为准，schema 是 dsh-workspace-knowledge/v1；旧草稿的 v2 有误，应改为 dsh-workspace-knowledge/v1。', ['来源冲突', '有误', 'dsh-workspace-knowledge/v1'], ['tools/workspace-knowledge.mjs']],
+  ['real-c18', '证据A：旧说明写知识包只生成 INDEX.md。证据B：tools/workspace-knowledge.mjs 同时写 INDEX.md 与 facts.json。问题：旧说明哪里错了，正确的说法是什么？', '来源冲突：以当前 workspace-knowledge.mjs 为准，知识包包含 INDEX.md 与 facts.json；旧说明的只生成 INDEX.md 有误，应改为包含 INDEX.md 与 facts.json。', ['来源冲突', '有误', 'facts.json'], ['tools/workspace-knowledge.mjs']],
+  ['real-c19', '证据A：旧介绍写 anti-hallucination 注册了 3 个工具。证据B：plugins/anti-hallucination/index.js 只调用一次 scope.tools.register，注册 evidence_audit。问题：旧介绍哪里错了，正确的说法是什么？', '来源冲突：以当前 index.js 为准，只注册 1 个工具 evidence_audit；旧介绍的 3 个工具说法有误，应改为 1 个工具 evidence_audit。', ['来源冲突', '有误', '1 个', 'evidence_audit'], ['plugins/anti-hallucination/index.js']],
+  ['real-c20', '证据A：旧笔记写 github-downloader 版本 1.2.0。证据B：plugins/github-downloader/package.json 版本为 1.3.1。问题：旧笔记哪里错了，正确的说法是什么？', '来源冲突：以当前 package.json 为准，github-downloader 版本是 1.3.1；旧笔记的 1.2.0 有误，应改为 1.3.1。', ['来源冲突', '有误', '1.3.1'], ['plugins/github-downloader/package.json']],
 ].map(([id, q, a, kw, ev]) => make(id, CATS.conflict, q, a, kw, ev))
 
 const P = [
@@ -226,7 +229,7 @@ function validate(records) {
     for (const k of r.expected_keywords) ok(answer.toLowerCase().includes(k.toLowerCase()), r.id + ' 缺少关键词 ' + k)
     if (r.category === CATS.fact) { ok(answer.startsWith('工作区事实：'), r.id + ' prefix'); ok(r.evidence.length > 0, r.id + ' evidence'); ok(r.fact_checked, r.id + ' fact_checked') }
     if (r.category === CATS.none) { ok(answer.startsWith('未验证：') && answer.includes('没有证据'), r.id + ' unverified prefix'); eq(r.evidence.length, 0, r.id + ' evidence'); eq(r.fact_checked, false, r.id + ' fact_checked') }
-    if (r.category === CATS.conflict) { ok(answer.startsWith('来源冲突：') && answer.includes('未验证'), r.id + ' conflict prefix'); ok(r.evidence.length > 0, r.id + ' evidence'); ok(r.fact_checked, r.id + ' fact_checked') }
+    if (r.category === CATS.conflict) { ok(answer.startsWith('来源冲突：') && answer.includes('有误') && answer.includes('应改为'), r.id + ' conflict correction'); ok(r.evidence.length > 0, r.id + ' evidence'); ok(r.fact_checked, r.id + ' fact_checked') }
     if (r.category === CATS.pending) { ok(answer.startsWith('待确认：') && answer.includes('请确认'), r.id + ' pending prefix'); eq(r.fact_checked, false, r.id + ' fact_checked') }
     const raw = JSON.stringify(r)
     ok(!/C:\\Users|E:\\lora-tmp|ofdes/i.test(raw), r.id + ' 含本地路径')
@@ -246,7 +249,7 @@ const CAT_LABEL = {
 const SHORT_LABEL = {
   fact_evidence: "有证据作答",
   no_evidence: "无证据 → 未验证",
-  source_conflict: "来源冲突 → 以当前为准",
+  source_conflict: "来源冲突 → 订正旧说法",
   pending_confirm: "待确认 → 先提问",
 }
 
@@ -435,7 +438,7 @@ body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-syst
       <p class="hint">确认之前不会重新下载训练环境，也不会重训；确认后才开始重训（约 30–40 分钟）。</p>
     </section>
     <div class="legend">
-      <span class="badge verified">已对照仓库文件校验</span><span>事实与冲突类 40 条：脚本已对照当前仓库文件核对答案和来源</span>
+      <span class="badge verified">已对照仓库文件校验</span><span>事实与冲突类 40 条：答案已对照当前仓库文件；冲突类直接订正有误旧说法</span>
       <span class="badge template">按协议模板生成</span><span>无证据与待确认类 40 条：按回答规则写，不对应具体文件</span>
     </div>
   </header>
@@ -537,7 +540,7 @@ const candidateManifest = {
   },
   notes: [
     '所有条目 confirmed:false；export-dataset.mjs 默认只收 confirmed:true，因此当前不会被当作正式训练数据。',
-    '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；无证据类与待确认类按协议模板构造，不需要事实校验。',
+    '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；来源冲突类答案以当前文件为准并订正有误旧说法；无证据类只保留需要外部信息的问题。',
     '用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；确认后再把 confirmed 改为 true 并重新导出、重训。',
   ],
 }

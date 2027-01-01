@@ -45,7 +45,7 @@
 ### 发现与外部工具
 | 目录 | 作用 |
 |---|---|
-| `github-downloader` | GitHub 下载（raw/API/zip/Release/Gist/git）+ 直连失败自动走本机 Clash + 工作痕迹 + 缺能力先搜后下/装（`github_ensure` / `github_skill_search` / `github_download` / `github_install`） |
+| `github-downloader` | GitHub 下载（raw/API/zip/Release/Gist/git）+ 纯直连（2026-12-19 已移除 Clash 兜底，raw 失败自动改用 GitHub 官方 API）+ 工作痕迹 + 缺能力先搜后下/装（`github_ensure` / `github_skill_search` / `github_download` / `github_install`） |
 | `plugin-scout` | 插件发现：按需求到插件市场/GitHub 检索候选、健康检查与评分、固定版本安装 |
 | `promptbridge` | 桌面 AI 自动多轮对话桥（Python + Windows OCR）：`promptbridge_*` 工具；需 Python 3，可设 `PROMPTBRIDGE_PYTHON` |
 | `ouroboros-skill` | 把 Ouroboros「规格优先」流程注册为 DSH 技能（需本机装 Ouroboros） |

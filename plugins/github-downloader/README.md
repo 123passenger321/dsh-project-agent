@@ -1,7 +1,7 @@
 # @local/dsh-github-downloader
 
 DSH 插件 bundle：用六种方式下载 GitHub 文件（raw / API / zip 归档 / Release / Gist / git），
-GitHub 直连不通时自动走本机 Clash，并记录工作痕迹；带 **9 个模型工具**、右侧栏页面「网络 · 工作痕迹」和任务评估 / GitHub 技能检索。
+纯直连（2026-12-19 已移除 Clash 兜底，raw 不可达时自动改用 GitHub 官方 API），并记录工作痕迹；带 **9 个模型工具**、右侧栏页面「网络 · 工作痕迹」和任务评估 / GitHub 技能检索。
 
 > v1.2.0：缺能力可一步直下——`github_ensure`（评估→检索→直接下载），`github_skill_search` 默认也按
 > `autoDownload` 直下。v1.3.0：新增 `github_install`，下载到 DSH 插件 bundle 后可直接安装（拒绝无构建产物的源码目录）；

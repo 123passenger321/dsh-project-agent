@@ -36,6 +36,7 @@ node tools/lora/export-dataset.mjs --input tools/lora/data/demo-anti-hallucinati
 - **人工抽检页（只看这个）**：`data/real-candidate-anti-hallucination.REVIEW.html` —— 80 条卡片，顶部写明要做什么；可分类筛选、勾选「需修改」并一键复制反馈清单；无外部依赖，直接打开即可。
 - `data/real-candidate-anti-hallucination.jsonl`：机器格式（训练脚本用，不用人工看）；80 条基于仓库真实文件构造，4 类各 20 条，全部 `confirmed:false`。
 - `data/real-candidate-anti-hallucination.REVIEW.md`：纯文本备份版（与 HTML 内容一致）。
+- 问题口径：来源冲突类以当前仓库文件为准，直接指出旧说法有误并给出订正；无证据类只保留需要外部信息、确有意义的未验证问题，不含进行中结果或可从仓库/本机直接查到的问题。
 - `data/real-candidate-anti-hallucination.manifest.json`：统计、校验状态与基线提交。
 - `build-real-candidate.mjs`：生成并校验候选集（同时输出 HTML / Markdown / JSONL / 清单）；有证据与来源冲突类共 40 条逐条对照仓库文件校验，仓库事实变化后重跑会明确报错。
 - 流程：用户只看 HTML 抽检 → 没问题回复「全部确认」，有问题按编号反馈 → 把确认后的条目 `confirmed` 改为 `true` → 不加 `--allow-unconfirmed` 重新导出 → 重训并评测。确认前不重下训练环境、不训练。
