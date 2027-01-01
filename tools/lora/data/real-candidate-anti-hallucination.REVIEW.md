@@ -1,8 +1,9 @@
 # 真实候选问答集（待人工确认）
 
-- 文件：`real-candidate-anti-hallucination.jsonl`（JSONL，80 条）
+- **给人看的抽检页**：[`real-candidate-anti-hallucination.REVIEW.html`](real-candidate-anti-hallucination.REVIEW.html)
+- 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看）
 - 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。
-- 事实基线：仓库提交 `87b5315` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
+- 事实基线：仓库提交 `59c29a3` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。
 - 生成脚本：`tools/lora/build-real-candidate.mjs`
 - 清单：`real-candidate-anti-hallucination.manifest.json`
 
@@ -15,9 +16,10 @@
 
 ## 抽检与确认
 
-1. 抽看下面各类条目，或直接看 JSONL。
-2. 回复确认或指出要改/删的 id。
-3. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。
+1. 打开 `real-candidate-anti-hallucination.REVIEW.html`。
+2. 没问题：回复「全部确认」。
+3. 有问题：在 HTML 里勾选「需修改」并复制反馈清单，或直接报编号（如 `real-f03 改成…`）。
+4. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。
 
 ## fact_evidence · 有证据作答（20 条）
 

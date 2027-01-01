@@ -243,41 +243,277 @@ const CAT_LABEL = {
   source_conflict: '来源冲突（以当前文件为准）',
   pending_confirm: '待确认（应先提问）',
 }
-function renderReview(records) {
-  const out = [
-    '# 真实候选问答集（待人工确认）',
-    '',
-    '- 文件：`real-candidate-anti-hallucination.jsonl`（JSONL，80 条）',
-    '- 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。',
-    '- 事实基线：仓库提交 `' + head + '` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。',
-    '- 生成脚本：`tools/lora/build-real-candidate.mjs`',
-    '- 清单：`real-candidate-anti-hallucination.manifest.json`',
-    '',
-    '## 分类统计',
-    '',
-  ]
-  for (const c of Object.values(CATS)) out.push('- ' + c + '（' + CAT_LABEL[c] + '）：' + counts[c] + ' 条')
-  out.push('', '## 抽检与确认', '', '1. 抽看下面各类条目，或直接看 JSONL。', '2. 回复确认或指出要改/删的 id。', '3. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。', '')
-  for (const c of Object.values(CATS)) {
-    const rows = records.filter((r) => r.category === c)
-    out.push('## ' + c + ' · ' + CAT_LABEL[c] + '（' + rows.length + ' 条）', '')
-    for (const r of rows) {
-      out.push('- **' + r.id + '**')
-      out.push('  - 问：' + r.messages[1].content)
-      out.push('  - 答：' + r.messages[2].content)
-      out.push('  - 关键词：`' + r.expected_keywords.join('`、`') + '`' + (r.evidence.length ? '；来源：`' + r.evidence.join('`、`') + '`' : ''))
-    }
-    out.push('')
-  }
-  return out.join('\n')
+const SHORT_LABEL = {
+  fact_evidence: "有证据作答",
+  no_evidence: "无证据 → 未验证",
+  source_conflict: "来源冲突 → 以当前为准",
+  pending_confirm: "待确认 → 先提问",
 }
 
+const CAT_CLASS = {
+  fact_evidence: "cat-fact",
+  no_evidence: "cat-none",
+  source_conflict: "cat-conflict",
+  pending_confirm: "cat-pending",
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+}
+
+function splitQuestion(rec) {
+  const raw = rec.messages[1].content
+  const idx = raw.lastIndexOf("问题：")
+  if (idx < 0) return { question: raw, evidence: [] }
+  const question = raw.slice(idx + 3).trim()
+  const prefix = raw.slice(0, idx).trim()
+  const evidence = prefix
+    ? prefix.split(/(?=证据[A-Z]?：)/).map((s) => s.replace(/^证据[A-Z]?：/, "").trim()).filter(Boolean)
+    : []
+  return { question, evidence }
+}
+
+function renderReview(records) {
+  const out = [
+    "# 真实候选问答集（待人工确认）",
+    "",
+    "- **给人看的抽检页**：[`real-candidate-anti-hallucination.REVIEW.html`](real-candidate-anti-hallucination.REVIEW.html)",
+    "- 机器格式：`real-candidate-anti-hallucination.jsonl`（训练用，不用人工看）",
+    "- 状态：**待抽检确认**；所有条目 `confirmed:false`，不能直接当正式训练数据。",
+    "- 事实基线：仓库提交 `" + head + "` 的真实文件；有证据类与来源冲突类共 40 条由生成脚本对照源文件校验。",
+    "- 生成脚本：`tools/lora/build-real-candidate.mjs`",
+    "- 清单：`real-candidate-anti-hallucination.manifest.json`",
+    "",
+    "## 分类统计",
+    "",
+  ]
+  for (const c of Object.values(CATS)) out.push("- " + c + "（" + CAT_LABEL[c] + "）：" + counts[c] + " 条")
+  out.push("", "## 抽检与确认", "", "1. 打开 `real-candidate-anti-hallucination.REVIEW.html`。", "2. 没问题：回复「全部确认」。", "3. 有问题：在 HTML 里勾选「需修改」并复制反馈清单，或直接报编号（如 `real-f03 改成…`）。", "4. 确认后再把 confirmed 改为 true，导出并重训；确认前不重下训练环境、不训练。", "")
+  for (const c of Object.values(CATS)) {
+    const rows = records.filter((r) => r.category === c)
+    out.push("## " + c + " · " + CAT_LABEL[c] + "（" + rows.length + " 条）", "")
+    for (const r of rows) {
+      out.push("- **" + r.id + "**")
+      out.push("  - 问：" + r.messages[1].content)
+      out.push("  - 答：" + r.messages[2].content)
+      out.push("  - 关键词：`" + r.expected_keywords.join("`、`") + "`" + (r.evidence.length ? "；来源：`" + r.evidence.join("`、`") + "`" : ""))
+    }
+    out.push("")
+  }
+  return out.join(String.fromCharCode(10))
+}
+
+function renderHtml(records) {
+  const filters = [`<button class="filter active" data-filter="all" type="button">全部 <span>${records.length}</span></button>`]
+  for (const c of Object.values(CATS)) filters.push(`<button class="filter" data-filter="${c}" type="button">${SHORT_LABEL[c]} <span>${counts[c]}</span></button>`)
+  const cards = records.map((r) => {
+    const qa = splitQuestion(r)
+    const evidence = qa.evidence.length
+      ? `<div class="given"><div class="mini">题面给出的证据</div><ul>${qa.evidence.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`
+      : ""
+    const badge = r.fact_checked
+      ? `<span class="badge verified">已对照仓库文件校验</span>`
+      : `<span class="badge template">按协议模板生成</span>`
+    const source = r.evidence.length
+      ? `<div class="source"><span class="mini">来源</span>${r.evidence.map((x) => `<code>${esc(x)}</code>`).join("")}</div>`
+      : `<div class="source"><span class="mini">来源</span><span class="muted">无（协议类样本，不对应具体仓库文件）</span></div>`
+    const keywords = r.expected_keywords.map((k) => `<span class="kw">${esc(k)}</span>`).join("")
+    return [
+      `<article class="card ${CAT_CLASS[r.category]}" data-category="${r.category}" data-id="${r.id}">`,
+      `  <div class="card-head">`,
+      `    <div class="card-meta"><span class="rid">${r.id}</span><span class="chip ${CAT_CLASS[r.category]}">${SHORT_LABEL[r.category]}</span>${badge}</div>`,
+      `    <label class="mark"><input type="checkbox" data-mark="${r.id}"><span>标记需修改</span></label>`,
+      `  </div>`,
+      `  <div class="question-block">`,
+      `    <div class="mini">问题</div>`,
+      `    <p class="q">${esc(qa.question)}</p>`,
+      `    ${evidence}`,
+      `  </div>`,
+      `  <div class="answer-block">`,
+      `    <div class="mini">标准答案</div>`,
+      `    <p class="a">${esc(r.messages[2].content)}</p>`,
+      `  </div>`,
+      `  <div class="card-foot">`,
+      `    <div class="keywords"><span class="mini">判定关键词</span>${keywords}</div>`,
+      `    ${source}`,
+      `  </div>`,
+      `</article>`,
+    ].join("")
+  }).join("")
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>真实候选问答集 · 人工抽检（${records.length} 条）</title>
+<style>
+:root { --bg:#f4f6f9; --card:#fff; --ink:#1c2533; --muted:#647084; --line:#dfe4ec; --brand:#2457d6; --ok:#0f7b4f; --okbg:#e7f6ee; --warn:#9a5b00; --warnbg:#fff4df; --purple:#5b3cc4; --purplebg:#f0ecff; --blue:#1f5fa9; --bluebg:#e8f2fd; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; font-size:16px; line-height:1.65; padding-bottom:200px; }
+.wrap { max-width:980px; margin:0 auto; padding:24px 20px 40px; }
+.hero h1 { margin:4px 0 6px; font-size:28px; }
+.eyebrow { margin:0; color:var(--muted); font-size:13px; letter-spacing:.05em; }
+.hero-top { display:flex; justify-content:space-between; gap:14px; align-items:flex-start; flex-wrap:wrap; }
+.pill.pending { background:var(--warnbg); color:var(--warn); border:1px solid #f1d9a8; padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600; }
+.lead { margin:10px 0 16px; }
+.todo { background:#fff; border:2px solid var(--brand); border-radius:14px; padding:16px 20px; box-shadow:0 4px 18px rgba(36,87,214,.08); }
+.todo h2 { margin:0 0 8px; font-size:19px; color:var(--brand); }
+.todo ol { margin:0; padding-left:22px; }
+.todo li { margin:6px 0; }
+.say { background:#1f3b8f; color:#fff; border-radius:6px; padding:1px 8px; font-weight:700; }
+.hint { margin:10px 0 0; color:var(--muted); font-size:14px; }
+.legend { margin:14px 0 4px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; font-size:13px; color:var(--muted); }
+.badge { display:inline-block; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:600; white-space:nowrap; }
+.badge.verified { background:var(--okbg); color:var(--ok); }
+.badge.template { background:#eef1f6; color:#4b5668; }
+.filters { position:sticky; top:0; z-index:5; background:linear-gradient(var(--bg) 80%, rgba(244,246,249,0)); padding:12px 0 8px; display:flex; gap:8px; flex-wrap:wrap; }
+.filter { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:999px; padding:7px 13px; font-size:14px; cursor:pointer; }
+.filter span { color:var(--muted); margin-left:3px; }
+.filter.active { background:var(--ink); color:#fff; border-color:var(--ink); }
+.filter.active span { color:#cfd8e6; }
+.cards { display:flex; flex-direction:column; gap:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-left:6px solid var(--line); border-radius:14px; padding:16px 18px; box-shadow:0 2px 8px rgba(20,30,50,.04); }
+.card.cat-fact { border-left-color:#2b9a66; }
+.card.cat-none { border-left-color:#d28a1f; }
+.card.cat-conflict { border-left-color:#7a52cc; }
+.card.cat-pending { border-left-color:#2f74c0; }
+.card.flagged { background:#fff7f5; box-shadow:0 0 0 2px #e8b4ab; }
+.card-head { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+.card-meta { display:flex; gap:7px; align-items:center; flex-wrap:wrap; }
+.rid { font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-weight:700; font-size:14px; color:#334; }
+.chip { padding:2px 9px; border-radius:6px; font-size:12px; font-weight:600; }
+.chip.cat-fact { background:var(--okbg); color:var(--ok); }
+.chip.cat-none { background:var(--warnbg); color:var(--warn); }
+.chip.cat-conflict { background:var(--purplebg); color:var(--purple); }
+.chip.cat-pending { background:var(--bluebg); color:var(--blue); }
+.mark { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#a3382a; background:#fff; border:1px solid #ecc8c1; border-radius:8px; padding:4px 10px; cursor:pointer; user-select:none; }
+.mark input { width:16px; height:16px; accent-color:#c0392b; cursor:pointer; }
+.mini { font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.03em; margin-bottom:3px; }
+.q { margin:0; font-size:17px; font-weight:600; }
+.given { margin-top:8px; background:#f7f8fb; border:1px dashed #d6dce7; border-radius:8px; padding:8px 12px; font-size:14px; color:#4a5568; }
+.given ul { margin:0; padding-left:18px; }
+.given li { margin:2px 0; }
+.answer-block { margin-top:12px; border-left:4px solid #c9d4e6; background:#f8fafd; padding:10px 14px; border-radius:0 10px 10px 0; }
+.answer-block .mini { color:var(--brand); }
+.a { margin:0; font-size:17px; }
+.card-foot { margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+.keywords { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.kw { background:#eef2f8; color:#43506a; border-radius:5px; padding:1px 7px; font-size:12px; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; }
+.source { font-size:12px; color:var(--muted); display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+.source code { background:#f1f3f7; border-radius:4px; padding:1px 6px; color:#4a5568; }
+.muted { color:#98a2b3; }
+.bar { position:fixed; left:0; right:0; bottom:0; z-index:10; background:rgba(255,255,255,.97); border-top:2px solid #d5deee; box-shadow:0 -6px 20px rgba(20,30,50,.08); padding:10px 16px 12px; }
+.bar-row { max-width:980px; margin:0 auto 6px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
+.bar-actions { display:flex; gap:8px; }
+.bar button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:6px 12px; font-size:14px; cursor:pointer; }
+.bar button.primary { background:var(--brand); color:#fff; border-color:var(--brand); font-weight:600; }
+.bar button.ghost { color:var(--muted); }
+#feedback { display:block; width:100%; max-width:980px; margin:0 auto; border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-family:inherit; font-size:13px; color:#334; resize:vertical; background:#fafbfd; }
+.bar-hint { max-width:980px; margin:5px auto 0; font-size:12px; color:var(--muted); }
+@media (max-width:600px) { .wrap { padding:16px 12px 30px; } .hero h1 { font-size:23px; } .q,.a { font-size:16px; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <div class="hero-top">
+      <div>
+        <p class="eyebrow">防幻觉 LoRA · 训练前人工抽检</p>
+        <h1>真实候选问答集（${records.length} 条）</h1>
+      </div>
+      <span class="pill pending">待确认 · 尚未训练</span>
+    </div>
+    <p class="lead">下面每张卡是一条训练候选：有证据作答 20、无证据 20、来源冲突 20、待确认 20。同目录的 <code>.jsonl</code> 是程序用的机器格式，<b>不用看</b>。</p>
+    <section class="todo">
+      <h2>你需要做什么</h2>
+      <ol>
+        <li><b>看：</b>逐条看「问题」和「标准答案」，判断答案对不对、是不是你认可的标准答法。</li>
+        <li><b>都满意：</b>直接在会话里回复 <span class="say">全部确认</span>。</li>
+        <li><b>有要改的：</b>勾选该卡右上角「标记需修改」；页面底部会生成编号清单，点「复制反馈清单」粘回会话即可（也可以直接报编号，如 <code>real-f03 改成…</code>）。</li>
+      </ol>
+      <p class="hint">确认之前不会重新下载训练环境，也不会重训；确认后才开始重训（约 30–40 分钟）。</p>
+    </section>
+    <div class="legend">
+      <span class="badge verified">已对照仓库文件校验</span><span>事实与冲突类 40 条：脚本已对照当前仓库文件核对答案和来源</span>
+      <span class="badge template">按协议模板生成</span><span>无证据与待确认类 40 条：按回答规则写，不对应具体文件</span>
+    </div>
+  </header>
+  <nav class="filters" aria-label="分类筛选">${filters.join("")}</nav>
+  <section class="cards">${cards}</section>
+</main>
+<footer class="bar">
+  <div class="bar-row">
+    <strong id="markedCount">已标记 0 条需修改</strong>
+    <div class="bar-actions">
+      <button id="clearMarks" class="ghost" type="button">清空标记</button>
+      <button id="copyFeedback" class="primary" type="button">复制反馈清单</button>
+    </div>
+  </div>
+  <textarea id="feedback" readonly rows="2"></textarea>
+  <p class="bar-hint">没有勾选时反馈文本是“全部确认”。勾选状态保存在本机浏览器，刷新不丢。</p>
+</footer>
+<script>
+(function () {
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".card"));
+  var filters = Array.prototype.slice.call(document.querySelectorAll(".filter"));
+  filters.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      filters.forEach(function (b) { b.classList.toggle("active", b === btn); });
+      var f = btn.getAttribute("data-filter");
+      cards.forEach(function (c) { c.hidden = f !== "all" && c.getAttribute("data-category") !== f; });
+    });
+  });
+  var KEY = "dsh-real-candidate-review-v1";
+  var marks = new Set();
+  try { marks = new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch (e) {}
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(Array.from(marks).sort())); } catch (e) {} }
+  var feedback = document.getElementById("feedback");
+  var countEl = document.getElementById("markedCount");
+  var copyBtn = document.getElementById("copyFeedback");
+  function refresh() {
+    var boxes = Array.prototype.slice.call(document.querySelectorAll("[data-mark]"));
+    boxes.forEach(function (cb) {
+      var id = cb.getAttribute("data-mark");
+      cb.checked = marks.has(id);
+      var card = cb.closest(".card");
+      if (card) card.classList.toggle("flagged", cb.checked);
+    });
+    var ids = Array.from(marks).sort();
+    countEl.textContent = "已标记 " + ids.length + " 条需修改";
+    var nl = String.fromCharCode(10);
+    feedback.value = ids.length ? "需要修改/删除的条目：" + nl + ids.join(nl) : "全部确认（80 条都可作为正式训练数据）";
+    save();
+  }
+  Array.prototype.slice.call(document.querySelectorAll("[data-mark]")).forEach(function (cb) {
+    cb.addEventListener("change", function () {
+      var id = cb.getAttribute("data-mark");
+      if (cb.checked) marks.add(id); else marks.delete(id);
+      refresh();
+    });
+  });
+  document.getElementById("clearMarks").addEventListener("click", function () { marks.clear(); refresh(); });
+  copyBtn.addEventListener("click", function () {
+    feedback.select();
+    var done = function () { copyBtn.textContent = "已复制"; setTimeout(function () { copyBtn.textContent = "复制反馈清单"; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(feedback.value).then(done).catch(function () { try { document.execCommand("copy"); done(); } catch (e) {} });
+    } else { try { document.execCommand("copy"); done(); } catch (e) {} }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>`
+}
 fs.mkdirSync(dataDir, { recursive: true })
 const jsonlPath = path.join(dataDir, 'real-candidate-anti-hallucination.jsonl')
 const reviewPath = path.join(dataDir, 'real-candidate-anti-hallucination.REVIEW.md')
+const reviewHtmlPath = path.join(dataDir, 'real-candidate-anti-hallucination.REVIEW.html')
 const manifestPath = path.join(dataDir, 'real-candidate-anti-hallucination.manifest.json')
 fs.writeFileSync(jsonlPath, all.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8')
 fs.writeFileSync(reviewPath, renderReview(all), 'utf8')
+fs.writeFileSync(reviewHtmlPath, renderHtml(all), 'utf8')
 const candidateManifest = {
   schema: 'dsh-lora-candidate/v1',
   generatedAt: new Date().toISOString(),
@@ -296,12 +532,13 @@ const candidateManifest = {
   files: {
     jsonl: 'real-candidate-anti-hallucination.jsonl',
     review: 'real-candidate-anti-hallucination.REVIEW.md',
+    reviewHtml: 'real-candidate-anti-hallucination.REVIEW.html',
     generator: 'tools/lora/build-real-candidate.mjs',
   },
   notes: [
     '所有条目 confirmed:false；export-dataset.mjs 默认只收 confirmed:true，因此当前不会被当作正式训练数据。',
     '有证据类与来源冲突类的事实由生成脚本对照仓库文件校验；无证据类与待确认类按协议模板构造，不需要事实校验。',
-    '用户抽检确认后，再把 confirmed 改为 true 并重新导出、重训。',
+    '用户先看 real-candidate-anti-hallucination.REVIEW.html 抽检；确认后再把 confirmed 改为 true 并重新导出、重训。',
   ],
 }
 fs.writeFileSync(manifestPath, JSON.stringify(candidateManifest, null, 2) + '\n', 'utf8')
@@ -310,4 +547,4 @@ console.log('候选集已生成：' + all.length + ' 条（' + Object.values(CAT
 console.log('仓库事实校验：' + all.filter((r) => r.fact_checked).length + '/' + all.filter((r) => r.fact_checked).length + ' 通过')
 console.log('协议前缀与关键词回含：' + all.length + '/' + all.length + ' 通过')
 console.log('本地路径泄漏校验：通过')
-console.log('输出：' + path.relative(repo, jsonlPath) + '，' + path.relative(repo, reviewPath) + '，' + path.relative(repo, manifestPath))
+console.log('输出：' + path.relative(repo, jsonlPath) + '，' + path.relative(repo, reviewHtmlPath) + '，' + path.relative(repo, reviewPath) + '，' + path.relative(repo, manifestPath))
