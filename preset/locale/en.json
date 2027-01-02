@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Project Lead",
-    "description": "An end-to-end delivery preset: match capabilities first, assemble a team for complex work, execute efficiently with the mode's tools, verify against real artifacts independently, and deliver with evidence.",
+    "title": "Project Lead & Code Review",
+    "description": "Two agent presets in one bundle: Project Lead (capability matching, teaming, evidence-based delivery) and Code Review (scope first, severity-ranked findings, anti-hallucination), plus operations and automation-workbench skills.",
     "detail": "docs/DETAIL.md"
   }
 }

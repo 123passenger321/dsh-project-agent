@@ -25,14 +25,17 @@ window.__ModuleLoader__.load({
       'button.busy': '优化中',
       'button.undo': '撤销',
       'button.retry': '重试',
-      'button.title': '把当前草稿改短、改明确（目标 → 要求 → 输出），点击直接替换，10 秒内可撤销',
+      'button.title': '把当前草稿补全、结构化、改写成可直接执行的提示词（不丢原始信息），点击直接替换，10 秒内可撤销',
       'button.titleUndo': '恢复优化前的草稿（引用卡片不会恢复）',
-      'hint.model': '已用当前模型优化，10 秒内可撤销',
-      'hint.fallback': '模型不可用，已用本地规则整理，10 秒内可撤销',
+      'hint.model': '已用当前模型优化',
+      'hint.fallback': '模型不可用，已用本地规则整理',
+      'hint.undoWindow': '10 秒内可撤销',
       'hint.draftChanged': '草稿在优化期间被改动，结果未覆盖',
       'hint.busy': '正在改写草稿…',
       'hint.empty': '先写点内容再优化',
       'hint.failed': '优化失败',
+      'stat.sections': '段',
+      'stat.chars': '字',
     }
 
     const en = {
@@ -40,30 +43,32 @@ window.__ModuleLoader__.load({
       'button.busy': 'Improving',
       'button.undo': 'Undo',
       'button.retry': 'Retry',
-      'button.title': 'Rewrite the draft into a shorter, more explicit prompt (goal → requirements → output). Replaces the draft in place; undo is available for 10 seconds.',
+      'button.title': 'Complete and structure the draft into an executable prompt without dropping any original information. Replaces the draft in place; undo is available for 10 seconds.',
       'button.titleUndo': 'Restore the draft from before the rewrite (reference chips are not restored).',
-      'hint.model': 'Rewritten with the current model. Undo is available for 10 seconds.',
-      'hint.fallback': 'Model unavailable, so the local rule engine rewrote it. Undo is available for 10 seconds.',
+      'hint.model': 'Rewritten with the current model',
+      'hint.fallback': 'Model unavailable, so the local rule engine rewrote it',
+      'hint.undoWindow': 'Undo is available for 10 seconds',
       'hint.draftChanged': 'The draft changed while rewriting, so the result was not applied.',
       'hint.busy': 'Rewriting the draft…',
       'hint.empty': 'Write something before improving it.',
       'hint.failed': 'Rewrite failed',
+      'stat.sections': 'sections',
+      'stat.chars': 'chars',
     }
 
     /** 选择器必须是模块级常量，返回原始值，避免每次渲染重新订阅。 */
     const selectDraft = (state) => state.draft
     const selectPhase = (state) => state.phase
 
-    const srOnly = {
-      position: 'absolute',
-      width: 1,
-      height: 1,
-      padding: 0,
-      margin: -1,
-      overflow: 'hidden',
-      clip: 'rect(0 0 0 0)',
-      whiteSpace: 'nowrap',
-      border: 0,
+    /** 优化完成后展示在按钮旁的效果摘要（结构段数 + 字数变化）。 */
+    function describeStats(payload, t) {
+      const parts = []
+      const sections = Array.isArray(payload?.sections) ? payload.sections.length : 0
+      if (sections > 0) parts.push(`${sections} ${t('stat.sections')}`)
+      const before = Number(payload?.inputChars) || 0
+      const after = Number(payload?.outputChars) || 0
+      if (before > 0 && after > 0) parts.push(`${before}→${after} ${t('stat.chars')}`)
+      return parts.join(' · ')
     }
 
     /** 星星图标：与宿主工具栏图标同尺寸、同 currentColor。 */
@@ -192,7 +197,9 @@ window.__ModuleLoader__.load({
           clearUndo()
           undoRef.current = { before: text, after: optimized }
           setMode('undo')
-          setHint(payload.engine === 'rule' ? t('hint.fallback') : t('hint.model'))
+          const stats = describeStats(payload, t)
+          const base = payload.engine === 'rule' ? t('hint.fallback') : t('hint.model')
+          setHint(`${base}${stats ? ` · ${stats}` : ''} · ${t('hint.undoWindow')}`)
           timerRef.current = setTimeout(() => {
             timerRef.current = null
             undoRef.current = null
@@ -242,6 +249,7 @@ window.__ModuleLoader__.load({
         : undoAvailable
           ? 'var(--dsw-alias-label-primary)'
           : 'var(--dsw-alias-label-secondary)'
+      const visibleHint = mode === 'undo' && !undoAvailable ? '' : hint
 
       return h(
         React.Fragment,
@@ -290,7 +298,29 @@ window.__ModuleLoader__.load({
           mode === 'busy' ? h(BusyIcon, null) : undoAvailable ? h(UndoIcon, null) : h(SparkIcon, null),
           h('span', null, label),
         ),
-        h('span', { role: 'status', 'aria-live': 'polite', style: srOnly }, hint),
+        visibleHint
+          ? h(
+            'span',
+            {
+              role: 'status',
+              'aria-live': 'polite',
+              title: visibleHint,
+              style: {
+                fontSize: 12,
+                lineHeight: '18px',
+                color: mode === 'error'
+                  ? 'var(--dsw-alias-state-error-primary)'
+                  : 'var(--dsw-alias-label-secondary)',
+                maxWidth: 320,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+                flex: 'none',
+              },
+            },
+            visibleHint,
+          )
+          : null,
       )
     }
 

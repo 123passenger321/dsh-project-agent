@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-project-agent",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "项目总管（Project Lead）agent preset：能力匹配、默认组队、高效工具执行、真实核验与带证据交付。",
+  "description": "项目总管与代码评审双模式 agent preset：能力匹配、默认组队、真实核验与证据交付，附代码评审、巡检自愈与自动化工作台技能。",
   "license": "MIT",
   "exports": {
     "./locale/*.json": "./locale/*.json",
@@ -12,6 +12,7 @@
   },
   "files": [
     "cordis.patch.yml",
+    "review-persona.md",
     "persona.md",
     "skills",
     "locale/*.json",

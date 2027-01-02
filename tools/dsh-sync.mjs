@@ -104,10 +104,10 @@ function currentTargetVersion() {
 
 // ---------- 2. preset 生成 ----------
 const HEADER = [
-  '# Agent preset project (项目总管): one @deepseek-ai/dsh-agent-preset declaration.',
-  '# Tool surface mirrors the built-in Creator (cordis) preset, plus the bundled project-lead skill',
+  '# Agent presets project (项目总管) and review (代码评审): two @deepseek-ai/dsh-agent-preset declarations.',
+  '# Tool surface mirrors the built-in Creator (cordis) preset, plus the bundled project-lead and code-review skills',
   '# and an optional @local/cowork row (mounted only when that package resolves).',
-  '# Edits saved from the Web editor override this row config.plugins by id.',
+  '# Edits saved from the Web editor override the matching row config.plugins by id.',
 ].join('\n')
 const PROJECT_SKILL_DIR = "                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@local/dsh-project-agent/package.json')), 'skills')"
 const COWORK_ROW = [
@@ -123,7 +123,30 @@ function personaBlock(personaMd) {
   const body = personaMd.replace(/\r\n/g, '\n').replace(/\n+$/, '').split('\n')
   return ['          - id: persona', "            name: '@deepseek-ai/dsh-persona'", '            config:', '              prefix: |-', ...body.map((l) => (l.length ? '                ' + l : ''))].join('\n')
 }
-function buildPreset(template, personaMd) {
+function replacePersona(t, personaMd) {
+  const pStart = t.indexOf('          - id: persona\n')
+  if (pStart < 0) throw new Error('创造模式模板里找不到 persona 行')
+  const pNext = t.slice(pStart + 1).search(/\n          - id: /)
+  if (pNext < 0) throw new Error('创造模式模板里 persona 后面找不到下一个插件')
+  return t.slice(0, pStart) + personaBlock(personaMd) + '\n' + t.slice(pStart + 1 + pNext + 1)
+}
+function buildReviewPreset(projectText, reviewPersonaMd) {
+  const start = projectText.indexOf('    - id: preset-project\n')
+  if (start < 0) throw new Error('项目总管预设里找不到 preset-project 行')
+  let block = projectText.slice(start)
+  const swap = (from, to, label) => {
+    if (!block.includes(from)) throw new Error('评审预设生成失败：找不到 ' + label)
+    block = block.replace(from, to)
+  }
+  swap('    - id: preset-project\n', '    - id: preset-review\n', 'preset-project 行')
+  swap('        id: project\n', '        id: review\n', 'config.id: project')
+  swap('        name: 项目总管\n', '        name: 代码评审\n', 'name: 项目总管')
+  swap('        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，以真实产物核验并带证据交付。\n', '        description: 代码评审模式：先定范围与取证，按严重度输出带证据的 findings，并复用防幻觉纪律。\n', '项目总管描述')
+  swap('        order: 6\n', '        order: 7\n', 'order: 6')
+  block = replacePersona(block, reviewPersonaMd)
+  return block
+}
+function buildPreset(template, personaMd, reviewPersonaMd) {
   let t = template.replace(/\r\n/g, '\n')
   t = t.replace(/^(?:#[^\n]*\n)+(?=- insert:)/, HEADER + '\n')
   if (!t.includes('- id: preset-cordis')) throw new Error('创造模式模板结构变了：找不到 preset-cordis')
@@ -132,11 +155,7 @@ function buildPreset(template, personaMd) {
   t = t.replace('        id: cordis\n', '        id: project\n        name: 项目总管\n        description: 端到端交付的项目总管：先做能力匹配，复杂任务默认组队，以真实产物核验并带证据交付。\n')
   if (!t.includes('        order: 5\n')) throw new Error('创造模式模板结构变了：找不到 order: 5')
   t = t.replace('        order: 5\n', '        order: 6\n')
-  const pStart = t.indexOf('          - id: persona\n')
-  if (pStart < 0) throw new Error('创造模式模板里找不到 persona 行')
-  const pNext = t.slice(pStart + 1).search(/\n          - id: /)
-  if (pNext < 0) throw new Error('创造模式模板里 persona 后面找不到下一个插件')
-  t = t.slice(0, pStart) + personaBlock(personaMd) + '\n' + t.slice(pStart + 1 + pNext + 1)
+  t = replacePersona(t, personaMd)
   const sfIdx = t.indexOf('          - id: skill-filesystem\n')
   if (sfIdx < 0) throw new Error('创造模式模板里找不到 skill-filesystem 行')
   const sfEndRel = t.slice(sfIdx + 10).search(/\n          - id: /)
@@ -152,25 +171,38 @@ function buildPreset(template, personaMd) {
   const pmIdx = t.indexOf('          - id: tool-plugin-manager\n')
   if (pmIdx < 0) throw new Error('创造模式模板里找不到 tool-plugin-manager 行')
   if (!t.includes('id: cowork-tools')) t = t.slice(0, pmIdx) + COWORK_ROW + '\n' + t.slice(pmIdx)
-  return t.endsWith('\n') ? t : t + '\n'
+  if (!reviewPersonaMd || !reviewPersonaMd.trim()) throw new Error('缺少 preset/review-persona.md，无法生成代码评审预设')
+  const projectText = t.endsWith('\n') ? t : t + '\n'
+  return projectText + buildReviewPreset(projectText, reviewPersonaMd)
 }
-function validatePreset(text, personaMd) {
-  const problems = []
+function validatePersonaOf(text, expected, label, problems) {
   const ls = text.split('\n')
   const pi = ls.findIndex((l) => l.trim() === 'prefix: |-')
-  if (pi < 0) problems.push('缺少 persona prefix: |-')
-  else {
-    const body = []
-    for (let i = pi + 1; i < ls.length; i++) {
-      const l = ls[i]
-      if (/^          - id: /.test(l)) break
-      body.push(l.startsWith('                ') ? l.slice(16) : l.trim() === '' ? '' : l)
-    }
-    if (body.join('\n').replace(/\n+$/, '') !== personaMd.replace(/\r\n/g, '\n').replace(/\n+$/, '')) problems.push('persona 与 persona.md 不一致')
+  if (pi < 0) { problems.push(label + '缺少 persona prefix: |-'); return }
+  const body = []
+  for (let i = pi + 1; i < ls.length; i++) {
+    const l = ls[i]
+    if (/^          - id: /.test(l)) break
+    body.push(l.startsWith('                ') ? l.slice(16) : l.trim() === '' ? '' : l)
   }
-  if (!text.includes('id: cowork-tools')) problems.push('缺少 cowork-tools 行')
-  if (!text.includes("resolve('@local/dsh-project-agent/package.json')")) problems.push('skill-filesystem 缺少项目技能目录')
-  if (!text.includes('id: tool-cordis')) problems.push('缺少 tool-cordis（创造模式工具面）')
+  if (body.join('\n').replace(/\n+$/, '') !== expected.replace(/\r\n/g, '\n').replace(/\n+$/, '')) problems.push(label + ' persona 与源文件不一致')
+}
+function validatePreset(text, personaMd, reviewPersonaMd) {
+  const problems = []
+  const reviewStart = text.indexOf('    - id: preset-review\n')
+  const projectBlock = reviewStart < 0 ? text : text.slice(0, reviewStart)
+  const reviewBlock = reviewStart < 0 ? '' : text.slice(reviewStart)
+  validatePersonaOf(projectBlock, personaMd, '', problems)
+  if (!projectBlock.includes('id: cowork-tools')) problems.push('缺少 cowork-tools 行')
+  if (!projectBlock.includes("resolve('@local/dsh-project-agent/package.json')")) problems.push('skill-filesystem 缺少项目技能目录')
+  if (!projectBlock.includes('id: tool-cordis')) problems.push('缺少 tool-cordis（创造模式工具面）')
+  if (reviewStart < 0) problems.push('缺少 preset-review 声明')
+  else {
+    validatePersonaOf(reviewBlock, reviewPersonaMd, '代码评审', problems)
+    if (!reviewBlock.includes('        id: review\n')) problems.push('preset-review 的 config.id 不是 review')
+    if (!reviewBlock.includes('        order: 7\n')) problems.push('preset-review 缺少 order: 7')
+    if (!reviewBlock.includes("resolve('@local/dsh-project-agent/package.json')")) problems.push('preset-review 缺少项目技能目录')
+  }
   if (text.includes('preset-ptc') || text.includes('tool-registry-ptc')) problems.push('残留 PTC 预设内容')
   return { problems }
 }
@@ -300,13 +332,15 @@ if (CHECK) log('模式: --check（不写文件）')
 let changed = false
 const report = []
 const personaPath = path.join(ROOT, 'preset', 'persona.md')
+const reviewPersonaPath = path.join(ROOT, 'preset', 'review-persona.md')
 const presetPath = path.join(ROOT, 'preset', 'cordis.patch.yml')
 const personaMd = readIf(personaPath) || ''
+const reviewPersonaMd = readIf(reviewPersonaPath) || ''
 if (files && files.presetTemplate) {
   const curPreset = readIf(presetPath) || ''
   let nextPreset = curPreset
   try {
-    nextPreset = buildPreset(files.presetTemplate, personaMd)
+    nextPreset = buildPreset(files.presetTemplate, personaMd, reviewPersonaMd)
     if (nextPreset !== curPreset) {
       const before = new Set(presetIdsOf(curPreset)), after = new Set(presetIdsOf(nextPreset))
       const added = [...after].filter((x) => !before.has(x)), removed = [...before].filter((x) => !after.has(x))
@@ -315,7 +349,7 @@ if (files && files.presetTemplate) {
       changed = true
     } else report.push('preset 已与新版创造模式（cordis）模板一致')
   } catch (e) { report.push('preset 重建失败: ' + e.message) }
-  const v = validatePreset(CHECK ? curPreset : nextPreset, personaMd)
+  const v = validatePreset(CHECK ? curPreset : nextPreset, personaMd, reviewPersonaMd)
   if (v.problems.length) report.push('预设校验问题: ' + v.problems.join('; '))
 } else report.push('未能读取新版创造模式（cordis）模板，跳过 preset 重建')
 const forgeRes = syncForge(files, newVersion)

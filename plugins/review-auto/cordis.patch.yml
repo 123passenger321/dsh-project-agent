@@ -1,0 +1,3 @@
+- insert:
+    - id: dsh-review-auto
+      name: '@local/dsh-review-auto'

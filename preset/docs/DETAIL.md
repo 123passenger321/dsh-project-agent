@@ -1,11 +1,13 @@
-# 项目总管（Project Lead）
+# 项目总管与代码评审（Project Lead & Code Review）
 
-`@local/dsh-project-agent` 是一个配置型 agent preset bundle：安装后，在新建会话的模式选择器里多出「项目总管」。它以内置创造模式（cordis）预设的工具面为基线，把“先匹配能力、复杂任务组队、高效执行、真实核验、带证据交付”写成工作协议，并附带一份可加载的 project-lead 工作清单技能。
+`@local/dsh-project-agent` 是一个配置型 agent preset bundle：安装后在模式选择器里多出「项目总管」（id `project`）与「代码评审」（id `review`）两个模式。两者以内置创造模式（cordis）预设的工具面为基线：项目总管把“先匹配能力、复杂任务组队、高效执行、真实核验、带证据交付”写成工作协议；代码评审把“先定范围与取证、按严重度输出带证据的 findings、复用防幻觉纪律”写成工作协议。
 
 ## 功能
 
 - **项目总管人格（persona）**：`config.plugins` 里的 `persona` 前缀是一份中文工作协议，覆盖开工澄清、能力匹配、组队与写作用域、高效执行、独立审查、真实性核验、token 节制、交付与交接。
+- **代码评审人格（review persona）**：默认只读评审，确认审查对象后读 diff、上下文与测试，按 blocker/high/medium/low 报告带 `path:line` 与命令证据的 findings，并给出明确结论；用户要求修复时才做最小改动并复跑测试。
 - **project-lead 技能**：随包分发 `skills/project-lead/SKILL.md`，包含开工清单、团队清单、核验清单、交付与交接清单。
+- **code-review 技能**：随包分发 `skills/code-review/SKILL.md`，包含评审范围、检查维度、严重度定义、证据要求、输出模板与常用命令示例。
 - **anti-hallucination 技能**：随包分发 `skills/anti-hallucination/SKILL.md`，规定证据账本与三栏交付、不确定时先自查再提问、工作区知识包优先、长任务防漂移与能力边界；配套插件可对事实类任务降温并可选消费 logprobs，仓库 `tools/lora/` 提供本地 LoRA 演示与选择性评测工具。preset 的 `skill-filesystem` 会把本包的 `skills/` 追加到技能目录中（与内置 dsh-doc 等技能并存）。
 - **完整的创造模式工具面**：从内置创造模式（cordis）预设复制全部插件行（bash/pwsh 平台互斥、文件、搜索、后台任务、定时、技能、goal、planning、compaction、subagent、ask-user、todo、web、tool-cordis 运行时检查、present、插件管理、插件市场等），不改行为。
 - **可选的 cowork 工具行**：`cowork-tools` 行指向 `@local/cowork`，仅当当前 profile 能解析到该包时启用；未安装时该行被禁用，其余功能不受影响。
@@ -14,7 +16,7 @@
 
 1. 确认当前 profile 已安装 `@deepseek-ai/dsh-agent-preset` 及内置创造模式（cordis）预设依赖的插件（官方桌面版自带）。可选：已安装并启用 `@local/cowork`。
 2. 用插件管理器安装本地 bundle（`plugin_manager` 的 `install_bundle`，目标指向本目录 `preset/`），或在 Plugins 页面安装本目录。
-3. 安装后在新建会话的模式选择器里选择「项目总管」（preset id 为 `project`，order 6）。
+3. 安装后在新建会话的模式选择器里选择「项目总管」（preset id `project`，order 6）或「代码评审」（preset id `review`，order 7）。若还要在评审页自动切换为代码评审，再安装仓库的 `plugins/review-auto` bundle。
 4. 已有会话继续使用启动时的插件版本，改动后请新建会话验证。
 
 不需要修改任何本机路径：技能目录通过 `package.json` 解析；cowork 配置使用相对值（`outputDir: .cowork`、`baseConfig: cowork.mode.json`）。
@@ -24,9 +26,11 @@
 | 文件 | 说明 |
 |---|---|
 | `package.json` | 包清单；声明 `dsh.bundle.patch` 与 exports（locale、icon、package.json） |
-| `cordis.patch.yml` | `insert` 一条 `preset-project`（`@deepseek-ai/dsh-agent-preset`）声明 |
+| `cordis.patch.yml` | `insert` 两条声明：`preset-project` 与 `preset-review`（均为 `@deepseek-ai/dsh-agent-preset`） |
 | `persona.md` | 项目总管人格文本（与 `cordis.patch.yml` 的 `persona.prefix` 相同，便于审阅） |
+| `review-persona.md` | 代码评审人格文本（同上） |
 | `skills/project-lead/SKILL.md` | 四张清单技能 |
+| `skills/code-review/SKILL.md` | 代码评审清单技能 |
 | `skills/dsh-sync/SKILL.md` | DSH 升级后同步本仓库（调用 `tools/dsh-sync.mjs`，需完整仓库） |
 | `skills/anti-hallucination/SKILL.md` | 防幻觉纪律；配套 `tools/workspace-knowledge.mjs` 与 `plugins/anti-hallucination` |
 | `locale/zh.json`、`locale/en.json` | 插件管理器的标题、描述、详情文档路径 |
@@ -52,7 +56,7 @@
 
 ## 自动化工作台技能
 
-`skills/automation-workbench/SKILL.md` 配套仓库 `plugins/` 下的自写 DSH 插件套件（笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同 cowork 模板、桌面 AI 桥等），写明按阶段该用哪个工具，以及「巡检与自愈流程」：插件健康分页检查与热重载、会话日志体检、守卫状态、定时任务核对、产物卫生、短报告格式。工具名以当前会话实际可见为准；没装的插件跳过。
+`skills/automation-workbench/SKILL.md` 配套仓库 `plugins/` 下的自写 DSH 插件套件（笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同 cowork 模板、桌面 AI 桥、评审自动切换等），写明按阶段该用哪个工具，以及「巡检与自愈流程」：插件健康分页检查与热重载、会话日志体检、守卫状态、定时任务核对、产物卫生、`node tools/ops-audit.mjs --fix` 安全清理、短报告格式。工具名以当前会话实际可见为准；没装的插件跳过。
 
 ## DSH 升级同步技能
 
