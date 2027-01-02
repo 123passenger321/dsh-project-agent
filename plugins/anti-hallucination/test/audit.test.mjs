@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { apply, extractClaims, auditText, renderAudit, normalizeConfig, buildKnowledgeContext, PROMPT_TEXT, isFactTask, extractLogprobSamples, evaluateLogprobs } from '../index.js'
+import { apply, extractClaims, auditText, renderAudit, normalizeConfig, buildKnowledgeContext, PROMPT_TEXT, isFactTask, extractLogprobSamples, evaluateLogprobs, buildDriftReminder } from '../index.js'
 
 test('extractClaims finds paths, numbers, commands and urls', () => {
   const text = '读取 `tools/workspace-knowledge.mjs` 第 42 行，90% 通过，见 https://example.com/a ，运行 `node tools/workspace-knowledge.mjs --check`。'
@@ -60,11 +60,18 @@ test('normalizeConfig keeps defaults and respects switches', () => {
   assert.equal(c.enabled, true)
   assert.equal(c.workspaceKnowledge, true)
   assert.equal(c.maxKnowledgeChars, 2400)
+  assert.equal(c.driftGuard, true)
+  assert.equal(c.driftWarnTurns, 5)
+  assert.equal(c.autoAudit, true)
   const d = normalizeConfig({ enabled: false, workspaceKnowledge: false, maxKnowledgeChars: 600, promptOrder: 50 })
   assert.equal(d.enabled, false)
   assert.equal(d.workspaceKnowledge, false)
   assert.equal(d.maxKnowledgeChars, 600)
   assert.equal(d.promptOrder, 50)
+  const clamped = normalizeConfig({ driftWarnTurns: 999, driftGuard: false, autoAudit: false })
+  assert.equal(clamped.driftWarnTurns, 100)
+  assert.equal(clamped.driftGuard, false)
+  assert.equal(clamped.autoAudit, false)
 })
 
 test('PROMPT_TEXT and knowledge wrapper carry the key rules', () => {
@@ -115,14 +122,15 @@ test('renderAudit reports logprobs honestly when present or absent', () => {
 function makeFakeCtx(agent) {
   const handlers = {}
   const tools = []
+  const contexts = []
   const ctx = {
     on(name, fn) { (handlers[name] ||= []).push(fn) },
     effect(fn) { fn() },
     inject(_deps, fn) { fn({ effect: (f) => f(), tools: { register: (t) => tools.push(t) } }) },
     get(name) { return name === 'agents' ? { currentInitiator: () => agent } : undefined },
-    systemPrompt: { section() {}, context() {} },
+    systemPrompt: { section() {}, context(entry) { contexts.push(entry) } },
   }
-  return { ctx, handlers, tools }
+  return { ctx, handlers, tools, contexts }
 }
 
 test('apply lowers temperature only for factual tasks and keeps other fields', async () => {
@@ -166,4 +174,107 @@ test('apply collects logprobs when stream returns them and stays silent otherwis
   assert.equal(got.logprobs.available, true)
   assert.equal(got.logprobs.count, 25)
   assert.ok(got.text.includes('logprobs：平均 -0.3'))
+})
+
+test('buildDriftReminder activates after turn threshold, compaction, or unverified audit', () => {
+  assert.equal(buildDriftReminder({ turns: 2, compactions: 0 }, { driftWarnTurns: 5 }), '')
+  const atTurn = buildDriftReminder({ turns: 5, compactions: 0 }, { driftWarnTurns: 5 })
+  assert.ok(atTurn.includes('已进行 5 轮'))
+  assert.ok(atTurn.includes('本轮尚未调用 evidence_audit'))
+  assert.ok(atTurn.includes('历史助手消息'))
+  const compacted = buildDriftReminder({ turns: 1, compactions: 1 }, { driftWarnTurns: 5 })
+  assert.ok(compacted.includes('1 次上下文压缩/裁剪'))
+  const previous = buildDriftReminder({
+    turns: 3,
+    compactions: 0,
+    lastAudit: { turn: 2, total: 3, verified: 1, unverifiedCount: 2, unverified: [{ kind: 'path', value: 'x.txt' }, { kind: 'number', value: '42' }] },
+  }, { driftWarnTurns: 5 })
+  assert.equal(previous.includes('长对话防漂移'), false)
+  assert.ok(previous.includes('上一轮回答自动审计（第 2 轮）发现 2 条'))
+  assert.ok(previous.includes('[path] x.txt'))
+  const current = buildDriftReminder({
+    turns: 5,
+    compactions: 0,
+    lastAudit: { turn: 5, explicit: true, total: 2, verified: 2, unverifiedCount: 0, unverified: [] },
+  }, { driftWarnTurns: 5 })
+  assert.ok(current.includes('本轮已调用 evidence_audit'))
+  const currentBad = buildDriftReminder({
+    turns: 5,
+    compactions: 0,
+    lastAudit: { turn: 5, explicit: true, total: 3, verified: 2, unverifiedCount: 1, unverified: [{ kind: 'number', value: '9' }] },
+  }, { driftWarnTurns: 5 })
+  assert.ok(currentBad.includes('本轮 evidence_audit 发现 1 条未验证项'))
+  assert.equal(currentBad.includes('尚未调用 evidence_audit'), false)
+  const noGuard = buildDriftReminder({ turns: 1, lastAudit: { turn: 0, total: 1, verified: 0, unverifiedCount: 1, unverified: [{ kind: 'number', value: '9' }] } }, { driftGuard: false })
+  assert.ok(noGuard.includes('上一轮回答自动审计'))
+  assert.equal(buildDriftReminder({ turns: 99, lastAudit: { turn: 98, total: 0, verified: 0, unverifiedCount: 0, unverified: [] } }, { driftGuard: false, driftWarnTurns: 5 }), '')
+})
+
+test('apply injects drift reminder and auto-audits after many turns', async () => {
+  const agent = { id: 'fake-agent-9', session: { id: 'fake-agent-9' } }
+  const { ctx, handlers, tools, contexts } = makeFakeCtx(agent)
+  apply(ctx, { includeInPrompt: false, workspaceKnowledge: false, temperatureControl: false, logprobsThreshold: false, driftGuard: true, driftWarnTurns: 3, autoAudit: true })
+  const onEvent = handlers['session/event'][0]
+  const drift = () => {
+    const entry = contexts.find((c) => c.name === 'anti-hallucination:drift')
+    return entry && typeof entry.text === 'function' ? entry.text({ scope: { id: 'fake-agent-9' } }) : ''
+  }
+  const user = (text, kind = 'user') => onEvent({ id: 'fake-agent-9' }, { type: 'user/message', data: { id: 'u', role: 'user', content: [{ type: 'text', text }], source: { kind } } })
+  const assistant = (text) => onEvent({ id: 'fake-agent-9' }, { type: 'assistant/message', data: { message: { content: [{ type: 'text', text }] } } })
+  const endTurn = () => onEvent({ id: 'fake-agent-9' }, { type: 'turn/end', data: { turn: 1 } })
+  user('第一轮'); assistant('ok'); endTurn()
+  user('第二轮'); assistant('ok'); endTurn()
+  assert.equal(drift(), '')
+  user('第三轮')
+  assert.ok(drift().includes('已进行 3 轮'))
+  assert.ok(drift().includes('本轮尚未调用 evidence_audit'))
+  const audit = tools.find((t) => t.name === 'evidence_audit')
+  const got = await audit.execute({ text: '全部完成，没有路径或数字。' }, { agent })
+  assert.equal(got.ok, true)
+  assert.ok(drift().includes('本轮已调用 evidence_audit'))
+  assistant('读取 C:/missing/drift-check-123.txt，共 98765 个。')
+  endTurn()
+  user('第四轮')
+  const afterAuto = drift()
+  assert.ok(afterAuto.includes('上一轮回答自动审计（第 3 轮）发现'))
+  assert.ok(afterAuto.includes('C:/missing/drift-check-123.txt'))
+  assert.ok(afterAuto.includes('尚未调用 evidence_audit'))
+})
+
+test('apply counts compaction and ignores runtime-context user messages', () => {
+  const agent = { id: 'fake-agent-10', session: { id: 'fake-agent-10' } }
+  const { ctx, handlers, contexts } = makeFakeCtx(agent)
+  apply(ctx, { includeInPrompt: false, workspaceKnowledge: false, temperatureControl: false, logprobsThreshold: false, driftGuard: true, driftWarnTurns: 5, autoAudit: true })
+  const onEvent = handlers['session/event'][0]
+  const drift = () => {
+    const entry = contexts.find((c) => c.name === 'anti-hallucination:drift')
+    return entry && typeof entry.text === 'function' ? entry.text({ scope: { id: 'fake-agent-10' } }) : ''
+  }
+  const user = (text, kind = 'user') => onEvent({ id: 'fake-agent-10' }, { type: 'user/message', data: { id: 'u', role: 'user', content: [{ type: 'text', text }], source: { kind } } })
+  for (let i = 0; i < 4; i++) user('q' + i)
+  user('上下文快照', 'runtime-context')
+  assert.equal(drift().includes('长对话防漂移'), false)
+  onEvent({ id: 'fake-agent-10' }, { type: 'compaction/start', data: { compactionId: 'c1' } })
+  onEvent({ id: 'fake-agent-10' }, { type: 'compaction/end', data: { compactionId: 'c1' } })
+  const text = drift()
+  assert.ok(text.includes('已进行 4 轮'))
+  assert.ok(text.includes('1 次上下文压缩/裁剪'))
+})
+
+test('apply seeds turn and compaction counts when attached to an existing session', () => {
+  const events = []
+  for (let i = 0; i < 5; i++) {
+    events.push({ seq: i * 2 + 1, type: 'user/message', data: { content: [{ type: 'text', text: 'q' + i }], source: { kind: 'user' } } })
+    events.push({ seq: i * 2 + 2, type: 'assistant/message', data: { message: { content: [{ type: 'text', text: 'a' + i }] } } })
+  }
+  events.push({ seq: 20, type: 'compaction/end', data: { compactionId: 'c1' } })
+  const session = { id: 'seed-agent', header: {}, ownEvents: () => events }
+  const agent = { id: 'seed-agent', session }
+  const { ctx, handlers, contexts } = makeFakeCtx(agent)
+  apply(ctx, { includeInPrompt: false, workspaceKnowledge: false, temperatureControl: false, logprobsThreshold: false, driftGuard: true, driftWarnTurns: 5, autoAudit: true })
+  handlers['agent/created'][0]({ agent })
+  const entry = contexts.find((c) => c.name === 'anti-hallucination:drift')
+  const text = entry.text({ scope: { id: 'seed-agent' } })
+  assert.ok(text.includes('已进行 5 轮'))
+  assert.ok(text.includes('1 次上下文压缩/裁剪'))
 })

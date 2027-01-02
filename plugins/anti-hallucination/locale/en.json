@@ -1,4 +1,4 @@
 {
   "title": "Anti-hallucination gate",
-  "description": "Evidence ledger, workspace knowledge pack injection, and an evidence_audit tool: mark unverified claims, check before answering."
+  "description": "Evidence ledger, knowledge pack, evidence_audit, long-conversation drift reminders, and automatic answer audits: mark unverified claims, re-verify after compaction."
 }

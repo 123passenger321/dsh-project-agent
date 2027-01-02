@@ -13,3 +13,6 @@
         logprobThreshold: -1.5
         lowConfidenceRatio: 0.25
         logprobMinTokens: 20
+        driftGuard: true
+        driftWarnTurns: 5
+        autoAudit: true

@@ -11,9 +11,10 @@ import path from 'node:path'
 export const name = 'dsh-anti-hallucination'
 export const inject = ['systemPrompt']
 
-export const VERSION = '0.2.0'
+export const VERSION = '0.3.0'
 const PROMPT_ORDER = 44
 const WORKSPACE_CONTEXT_ORDER = 860
+const DRIFT_CONTEXT_ORDER = 861
 const MAX_EVIDENCE_ENTRIES = 120
 const MAX_EVIDENCE_TEXT = 4000
 const MAX_TOTAL_EVIDENCE = 240000
@@ -31,6 +32,9 @@ const DEFAULTS = {
   logprobThreshold: -1.5,
   lowConfidenceRatio: 0.25,
   logprobMinTokens: 20,
+  driftGuard: true,
+  driftWarnTurns: 5,
+  autoAudit: true,
 }
 
 export function normalizeConfig(raw) {
@@ -41,6 +45,7 @@ export function normalizeConfig(raw) {
   const lpTh = Number(c.logprobThreshold)
   const lowRatio = Number(c.lowConfidenceRatio)
   const minTokens = Number(c.logprobMinTokens)
+  const driftTurns = Number(c.driftWarnTurns)
   return {
     enabled: c.enabled !== false,
     includeInPrompt: c.includeInPrompt !== false,
@@ -53,6 +58,9 @@ export function normalizeConfig(raw) {
     logprobThreshold: Number.isFinite(lpTh) && lpTh <= 0 ? lpTh : DEFAULTS.logprobThreshold,
     lowConfidenceRatio: Number.isFinite(lowRatio) && lowRatio > 0 && lowRatio <= 1 ? lowRatio : DEFAULTS.lowConfidenceRatio,
     logprobMinTokens: Number.isFinite(minTokens) && minTokens >= 1 ? Math.floor(minTokens) : DEFAULTS.logprobMinTokens,
+    driftGuard: c.driftGuard !== false,
+    driftWarnTurns: Number.isFinite(driftTurns) && driftTurns >= 1 ? Math.min(Math.floor(driftTurns), 100) : DEFAULTS.driftWarnTurns,
+    autoAudit: c.autoAudit !== false,
   }
 }
 
@@ -61,6 +69,7 @@ export const PROMPT_TEXT = [
   '- 事实断言先取证：以本工作区文件或命令输出为准，标 path:line 或命令+退出码；未取证的标「未验证」，不写成结论。',
   '- 不确定信号（缺证据、来源冲突、关键数字/路径/命令未验证、多步推断）→ 先自查补证；仍无法确认且影响方向/不可逆，用 ask_user_question 带选项提问。合理提问/承认不知道算合格，无依据肯定断言算错误。',
   '- 长任务防漂移：关键结论前重读来源，不把上一轮未验证推断当事实；交付前用 evidence_audit 检查文本里的路径、数字、命令、URL。',
+  '- 长对话防漂移：历史助手消息和压缩摘要都不是证据；进入长对话或发生压缩后，交付前必须用 evidence_audit 审计最终答复，未验证项先补证或明确标「未验证」。',
   '- 置信度以证据状态为准：DSH 默认不暴露 logprobs，不编造概率；若 provider 返回 logprobs 且低于阈值，复核对应结论。',
 ].join('\n')
 
@@ -166,7 +175,8 @@ export function evaluateLogprobs(samples, opts = {}) {
 
 function keyOf(agent) {
   if (!agent) return ''
-  return String(agent.id || (agent.session && agent.session.id) || '')
+  const sessionId = agent.session && agent.session.id
+  return String(sessionId || agent.id || '')
 }
 
 function serviceOf(ctx, name) {
@@ -463,7 +473,23 @@ const states = new Map()
 function stateFor(sid) {
   let st = states.get(sid)
   if (!st) {
-    st = { id: sid, entries: [], totalChars: 0, calls: new Map(), lastAssistantText: '', lastUserText: '', lastLogprobs: null, toolCalls: 0, session: undefined }
+    st = {
+      id: sid,
+      entries: [],
+      totalChars: 0,
+      calls: new Map(),
+      lastAssistantText: '',
+      lastUserText: '',
+      lastLogprobs: null,
+      toolCalls: 0,
+      session: undefined,
+      turns: 0,
+      compactions: 0,
+      explicitAuditTurn: -1,
+      lastAudit: null,
+      lastAuditedText: '',
+      seeded: false,
+    }
     states.set(sid, st)
   }
   return st
@@ -476,6 +502,121 @@ function pushEvidence(st, entry) {
     const removed = st.entries.shift()
     st.totalChars -= (removed.args || '').length + (removed.text || '').length
   }
+}
+
+function isUserTurnData(data) {
+  if (!data || typeof data !== 'object') return true
+  const msg = data.message && typeof data.message === 'object' ? data.message : data
+  const kind = (data.source && data.source.kind) || (msg.source && msg.source.kind)
+  return !kind || kind === 'user'
+}
+
+function auditRecord(result, turn, explicit) {
+  return {
+    at: Date.now(),
+    turn: Number(turn) || 0,
+    explicit: Boolean(explicit),
+    total: result.total,
+    verified: result.verified,
+    unverifiedCount: result.unverifiedCount,
+    unverified: result.unverified.slice(0, 12),
+  }
+}
+
+export function buildDriftReminder(state, cfg = {}) {
+  const s = state && typeof state === 'object' ? state : {}
+  const c = cfg && typeof cfg === 'object' ? cfg : {}
+  const turns = Math.max(0, Number(s.turns) || 0)
+  const compactions = Math.max(0, Number(s.compactions) || 0)
+  const rawThreshold = Number(c.driftWarnTurns)
+  const threshold = Number.isFinite(rawThreshold) && rawThreshold >= 1 ? Math.min(Math.floor(rawThreshold), 100) : DEFAULTS.driftWarnTurns
+  const lastAudit = s.lastAudit
+  const hasUnverified = Boolean(lastAudit && Number(lastAudit.unverifiedCount) > 0)
+  const longMode = c.driftGuard !== false && (turns >= threshold || compactions > 0)
+  if (!longMode && !hasUnverified) return ''
+  const lines = []
+  if (longMode) {
+    lines.push('【长对话防漂移】本会话已进行 ' + turns + ' 轮' + (compactions ? '，已发生 ' + compactions + ' 次上下文压缩/裁剪' : '') + '。')
+    lines.push('- 历史助手消息与压缩摘要都不是证据；涉及路径、数字、版本、命令、配置字段时，必须重新读取当前文件或重跑命令核实，不得沿用上一轮结论。')
+  } else {
+    lines.push('【证据审计提醒】')
+  }
+  const sameTurnAudit = Boolean(lastAudit && Number(lastAudit.turn) === turns)
+  const explicitCurrent = sameTurnAudit && lastAudit.explicit === true
+  if (longMode) {
+    if (explicitCurrent && !hasUnverified) lines.push('- 本轮已调用 evidence_audit 检查 ' + Number(lastAudit.total || 0) + ' 条声明，未发现未验证项；之后若改动结论仍需再次核对。')
+    else if (!explicitCurrent) lines.push('- 本轮尚未调用 evidence_audit：最终交付前必须调用 evidence_audit 审计最终答复（尤其路径、数字、版本、命令、URL）；未验证项必须补查、改正或明确标为「未验证」。')
+  }
+  if (hasUnverified) {
+    const label = explicitCurrent ? '本轮 evidence_audit 发现 ' : sameTurnAudit ? '本轮回答自动审计发现 ' : '上一轮回答自动审计（第 ' + (Number(lastAudit.turn) || 0) + ' 轮）发现 '
+    lines.push('- ' + label + Number(lastAudit.unverifiedCount) + ' 条未验证项（共 ' + Number(lastAudit.total || 0) + ' 条）：')
+    const items = Array.isArray(lastAudit.unverified) ? lastAudit.unverified : []
+    for (const item of items.slice(0, 8)) lines.push('  · [' + item.kind + '] ' + item.value)
+    if (Number(lastAudit.unverifiedCount) > Math.min(items.length, 8)) lines.push('  · … 另有 ' + (Number(lastAudit.unverifiedCount) - Math.min(items.length, 8)) + ' 条')
+    lines.push('  处理：未验证内容不得当作已验证事实；先重读文件/重跑命令补证，仍无法确认就明确标「未验证」或向用户提问。')
+  }
+  return lines.join('\n')
+}
+
+function stateForScope(ctx, scope) {
+  try {
+    if (!scope || typeof scope !== 'object' || typeof scope.id !== 'string') return undefined
+    if (states.has(scope.id)) return states.get(scope.id)
+    const sessions = serviceOf(ctx, 'sessions')
+    const session = sessions && typeof sessions.get === 'function' ? sessions.get(scope.id) : undefined
+    for (const st of states.values()) {
+      if (session && st.session === session) return st
+      if (st.session && String(st.session.id) === scope.id) return st
+    }
+  } catch { /* ignore */ }
+  return undefined
+}
+
+function seedStateFromSession(st, session, currentEvent) {
+  if (!st || st.seeded || !session) return
+  st.seeded = true
+  try {
+    if (typeof session.ownEvents !== 'function') return
+    const events = session.ownEvents()
+    if (!Array.isArray(events) || !events.length) return
+    const currentSeq = currentEvent && typeof currentEvent.seq === 'number' ? currentEvent.seq : undefined
+    const last = events[events.length - 1]
+    const currentIsLast = Boolean(currentEvent && (last === currentEvent || (currentSeq !== undefined && last && last.seq === currentSeq)))
+    const list = currentIsLast ? events.slice(0, -1) : events
+    for (const ev of list) {
+      if (!ev) continue
+      if (currentSeq !== undefined && typeof ev.seq === 'number' && ev.seq >= currentSeq) continue
+      if (ev.type === 'user/message') {
+        const data = ev.data || {}
+        const msg = data.message || data
+        if (!isUserTurnData(data)) continue
+        st.turns += 1
+        const text = textOfContent(msg && msg.content !== undefined ? msg.content : data.content)
+        if (text) st.lastUserText = clip(text, 4000)
+      } else if (ev.type === 'assistant/message') {
+        const data = ev.data || {}
+        const msg = data.message || data
+        const text = textOfContent(msg && msg.content !== undefined ? msg.content : data.content)
+        if (text) st.lastAssistantText = clip(text, 12000)
+      } else if (ev.type === 'compaction/end') {
+        if (!(ev.data && ev.data.error)) st.compactions += 1
+      } else if (ev.type === 'compaction/prune') {
+        st.compactions += 1
+      }
+    }
+  } catch { /* ignore */ }
+}
+
+function autoAuditState(st) {
+  if (!st || !st.lastAssistantText || st.lastAssistantText === st.lastAuditedText) return
+  const text = st.lastAssistantText
+  const cwd = st.session ? cwdOfSession(st.session) : undefined
+  const knowledge = cwd ? readKnowledgeRaw(cwd) : ''
+  try {
+    const result = auditText(text, { evidence: st.entries, cwd, knowledge })
+    st.lastAudit = auditRecord(result, st.turns, false)
+    st.lastAuditedText = text
+  } catch { /* ignore */ }
 }
 
 function currentAgent(ctx, exec) {
@@ -510,13 +651,32 @@ export function apply(ctx, rawConfig) {
     } catch { /* 上下文注入失败不影响提示段 */ }
   }
 
+  // 长对话防漂移 + 输出前审计提醒：系统提示 context 每次组装都会重新求值，所以轮数/压缩/审计状态变化会立即反映。
+  if (cfg.driftGuard || cfg.autoAudit) {
+    try {
+      ctx.effect(() => ctx.systemPrompt.context({
+        name: 'anti-hallucination:drift',
+        order: DRIFT_CONTEXT_ORDER,
+        text: (assembly) => {
+          try {
+            const st = stateForScope(ctx, assembly && assembly.scope)
+            return st ? buildDriftReminder(st, cfg) : ''
+          } catch { return '' }
+        },
+      }))
+    } catch { /* 漂移提醒失败不影响其他功能 */ }
+  }
+
   ctx.on('agent/created', (payload) => {
     try {
       const agent = payload && payload.agent
       const sid = keyOf(agent)
       if (sid) {
         const st = stateFor(sid)
-        if (agent && agent.session) st.session = agent.session
+        if (agent && agent.session) {
+          st.session = agent.session
+          seedStateFromSession(st, agent.session)
+        }
       }
     } catch { /* ignore */ }
   })
@@ -535,6 +695,7 @@ export function apply(ctx, rawConfig) {
       if (!sid) return
       const st = stateFor(sid)
       if (!st.session) st.session = session
+      seedStateFromSession(st, session, event)
       if (event.type === 'tool/call') {
         const data = event.data || {}
         const callId = String(data.callId || data.id || '')
@@ -559,7 +720,10 @@ export function apply(ctx, rawConfig) {
         const data = event.data || {}
         const message = data.message || data
         const text = textOfContent(message && message.content !== undefined ? message.content : data.content)
-        if (text) st.lastUserText = clip(text, 4000)
+        if (isUserTurnData(data)) {
+          st.turns += 1
+          if (text) st.lastUserText = clip(text, 4000)
+        }
         return
       }
       if (event.type === 'assistant/message') {
@@ -567,6 +731,19 @@ export function apply(ctx, rawConfig) {
         const message = data.message || data
         const text = textOfContent(message && message.content !== undefined ? message.content : data.content)
         if (text) st.lastAssistantText = clip(text, 12000)
+        return
+      }
+      if (event.type === 'compaction/end') {
+        const data = event.data || {}
+        if (!data.error) st.compactions += 1
+        return
+      }
+      if (event.type === 'compaction/prune') {
+        st.compactions += 1
+        return
+      }
+      if (event.type === 'turn/end') {
+        if (cfg.autoAudit) autoAuditState(st)
       }
     } catch { /* 事件处理绝不抛错 */ }
   })
@@ -646,6 +823,10 @@ export function apply(ctx, rawConfig) {
             const knowledge = cwd ? readKnowledgeRaw(cwd) : ''
             const result = auditText(text, { evidence: st ? st.entries : [], cwd, knowledge })
             const logprobs = st ? st.lastLogprobs : null
+            if (st) {
+              st.explicitAuditTurn = st.turns
+              st.lastAudit = auditRecord(result, st.turns, true)
+            }
             return {
               ok: true,
               evidenceCount: result.evidenceCount,
@@ -665,4 +846,4 @@ export function apply(ctx, rawConfig) {
   })
 }
 
-export const __internals = { extractClaims, auditText, renderAudit, normalizeConfig, buildKnowledgeContext, argsText, textOfContent, isFactTask, extractLogprobSamples, evaluateLogprobs }
+export const __internals = { extractClaims, auditText, renderAudit, normalizeConfig, buildKnowledgeContext, argsText, textOfContent, isFactTask, extractLogprobSamples, evaluateLogprobs, buildDriftReminder }
