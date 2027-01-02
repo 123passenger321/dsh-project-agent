@@ -1,9 +1,9 @@
 {
   "name": "@local/dsh-review-auto",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Auto-switch blank code-review-page conversations to the bundled review agent preset (review) before the first message is sent.",
+  "description": "Auto-switch blank code-review-page conversations to the bundled all-in-one agent preset (project, merged project-lead + code-review) before the first message is sent.",
   "main": "index.js",
   "exports": {
     ".": "./index.js",

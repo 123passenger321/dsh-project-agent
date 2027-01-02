@@ -2,7 +2,7 @@
 
 这套插件是项目总管配套的「自动化工作台」，都在仓库里以 DSH bundle 形式提供，按需安装即可（不用全装）。与 DSH **0.4.0-rc.2** 对齐（0.4.0-rc.2 上自写插件均 active；旧的内置 `forge-github` Windows 修复已由官方合并，不再需要单独修复包）；不同版本的行为以 DSH 自身为准。
 
-**首选搭配**：`notebook`（笔记本）、`aside`（插话）、`insight-radar`（疑点雷达）、`capability-guard`、`resume-guard`、`stuck-guard`、`token-lean`、`context-packer`、`github-downloader`；做代码评审页时加 `review-auto`（依赖 `preset/` 的「代码评审」预设）。
+**首选搭配**：`notebook`（笔记本）、`aside`（插话）、`insight-radar`（疑点雷达）、`capability-guard`、`resume-guard`、`stuck-guard`、`token-lean`、`context-packer`、`github-downloader`；做代码评审页时加 `review-auto`（依赖 `preset/` 的「项目总管」预设）。
 
 ## 怎么安装
 
@@ -63,7 +63,7 @@
 | `slash-advance` | 斜杠输入交互：`/` 出菜单、执行后重开菜单 |
 | `slash-stack` | 指令像技能一样插入成可叠加文本，回车走 `/multi` |
 | `bsb-right-only` | 把第三方 `dsh-better-sidebar` 的底部工作台并入 DSH 原生右侧栏（需先装 `dsh-better-sidebar`） |
-| `review-auto` | 代码评审页空白会话在首条消息发送前自动切到「代码评审」预设（`preset-review`）；只处理被 `forgeReview` 保留的 blank 会话，普通新会话不受影响 |
+| `review-auto` | 代码评审页空白会话在首条消息发送前自动切到「项目总管」预设（`preset-project`，已合并代码评审）；只处理被 `forgeReview` 保留的 blank 会话，普通新会话不受影响 |
 
 ## 说明
 

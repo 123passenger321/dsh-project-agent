@@ -21,28 +21,28 @@ function makeList(rows) {
   }
 }
 
-test('isReviewTarget only matches blank forgeReview sessions not already review', () => {
+test('isReviewTarget only matches blank forgeReview sessions not already on the project preset', () => {
   assert.equal(isReviewTarget({ blank: true, retainedBy: { forgeReview: 1 } }), true)
   assert.equal(isReviewTarget({ blank: true, retainedBy: { forgeReview: 1 }, projectionValues: { agentPreset: 'standard' } }), true)
-  assert.equal(isReviewTarget({ blank: true, retainedBy: { forgeReview: 1 }, projectionValues: { agentPreset: 'review' } }), false)
+  assert.equal(isReviewTarget({ blank: true, retainedBy: { forgeReview: 1 }, projectionValues: { agentPreset: 'project' } }), false)
   assert.equal(isReviewTarget({ blank: false, retainedBy: { forgeReview: 1 } }), false)
   assert.equal(isReviewTarget({ blank: true, retainedBy: { mainView: 1 } }), false)
   assert.equal(isReviewTarget(undefined), false)
 })
 
-test('createReviewSwitcher selects review once for a retained blank session', async () => {
+test('createReviewSwitcher selects project once for a retained blank session', async () => {
   const calls = []
   const rows = { s1: { blank: true, retainedBy: { forgeReview: 1 }, projectionValues: { agentPreset: 'standard' } } }
   const list = makeList(rows)
   const stop = createReviewSwitcher({ list, select: async (id, preset) => { calls.push([id, preset]); return { ok: true, value: preset } } })
   await Promise.resolve(); await Promise.resolve()
-  assert.deepEqual(calls, [['s1', 'review']])
+  assert.deepEqual(calls, [['s1', 'project']])
   list.set({ ...rows })
   await Promise.resolve()
   assert.equal(calls.length, 1, 'no repeated selection for the same session')
   list.set({ ...rows, s2: { blank: true, retainedBy: { forgeReview: 1 } } })
   await Promise.resolve(); await Promise.resolve()
-  assert.deepEqual(calls[1], ['s2', 'review'])
+  assert.deepEqual(calls[1], ['s2', 'project'])
   stop()
 })
 
@@ -94,7 +94,7 @@ test('apply subscribes via ctx.effect and disposes', async () => {
   }
   apply(ctx)
   await Promise.resolve(); await Promise.resolve()
-  assert.deepEqual(calls, [['s1', 'review']])
+  assert.deepEqual(calls, [['s1', 'project']])
   assert.equal(typeof disposer, 'function')
   disposer()
   assert.equal(list.listeners.size, 0)

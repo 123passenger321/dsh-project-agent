@@ -1,17 +1,18 @@
 /**
  * Review-page preset auto-switch (browser half).
  *
- * The review page creates or reuses a blank conversation without naming an
- * agent preset, then retains it with source `forgeReview`. When such a blank
- * conversation appears before its first turn, select the `review` preset on
- * the Host. Sessions that already started, or are not retained by the review
+* The review page creates or reuses a blank conversation without naming an
+* agent preset, then retains it with source `forgeReview`. When such a blank
+ * conversation appears before its first turn, select the merged `project`
+ * preset (the all-in-one Project Lead that also covers code review) on
+* the Host. Sessions that already started, or are not retained by the review
  * page, are left untouched. Selection failures are logged once and never
  * retried in a loop.
  */
 window.__ModuleLoader__.load({
   id: '@local/dsh-review-auto',
   factory() {
-    const PRESET_ID = 'review'
+    const PRESET_ID = 'project'
     const SOURCE = 'forgeReview'
 
     function isReviewTarget(row) {

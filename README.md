@@ -8,13 +8,13 @@
 |---|---|---|
 | **防幻觉** | `preset/`（项目总管 persona + `anti-hallucination` 技能）、`plugins/anti-hallucination`、`tools/workspace-knowledge.mjs`、`tools/lora/` | 常驻证据纪律与「事实 / 推断 / 待确认」三栏交付；工作区知识包注入；会话证据账本与交付前 `evidence_audit`；不确定先查再问；长任务防漂移；可选 LoRA 演示与选择性评测（不伪造 logprobs） |
 | **生产运维** | `preset/skills/automation-workbench`、`tools/ops-audit.mjs`、三日巡检定时任务、`plugins/` 工作台套件 | 巡检与自愈流程（插件健康、会话日志、守卫状态、定时任务、缓存/临时文件、`.dsh` 大目录与失效链接）；`ops-audit` 默认只读、`--fix` 只清理明确允许的两类内容；`notebook`、`guards`、`insight-radar` 等按需启用 |
-| **代码评审** | `preset/` 的「代码评审」模式 + `code-review` 技能、`plugins/review-auto` | 评审页会话自动切到只读取证模式；先定范围与取证、按 blocker/high/medium/low 输出带 `path:line` 与命令证据的 findings，给明确结论；用户要求修复时才做最小改动并复跑测试 |
+| **代码评审** | `preset/` 项目总管（已合并代码评审）+ `code-review` 技能、`plugins/review-auto` | 同一个 Agent 也能评审：评审页会话自动切到项目总管；先定范围与取证、按 blocker/high/medium/low 输出带 `path:line` 与命令证据的 findings，给明确结论；用户要求修复时才做最小改动并复跑测试 |
 
 ## 目录
 
 | 目录 | 是什么 |
 |---|---|
-| [`preset/`](preset/README.md) | **项目总管 + 代码评审**双模式 agent preset bundle（`@local/dsh-project-agent`） |
+| [`preset/`](preset/README.md) | **全能项目总管**（已合并代码评审）单预设 agent preset bundle（`@local/dsh-project-agent`） |
 | [`plugins/`](plugins/README.md) | **自写自动化工作台插件**（32 个 DSH bundle）：笔记本、插话、疑点雷达、能力闸门、断点守护、卡死自愈、契约守卫、抗幻觉闸门、会话体检、上下文打包、省 token、GitHub 下载器、插件侦察、Kimi 协同（cowork 模板）、桌面 AI 桥、界面增强、评审自动切换等 |
 | [`tools/`](tools/README.md) | 运维体检 `ops-audit.mjs`、DSH 升级自动同步 `dsh-sync.mjs`、工作区知识包 `workspace-knowledge.mjs`、防幻觉 LoRA 演示 `tools/lora/` |
 
@@ -30,7 +30,7 @@
 plugin_manager({ action: 'install_bundle', target: '<仓库目录>/preset' })
 ```
 
-安装后新开一个会话，模式选择器里会有「项目总管」与「代码评审」。想让「DSH 升级后自动同步」生效，请克隆/下载完整仓库（`preset/` 与 `tools/` 同级）再安装 `preset/`。
+安装后新开一个会话，模式选择器里会有「项目总管」一个预设（已融合代码评审能力）。想让「DSH 升级后自动同步」生效，请克隆/下载完整仓库（`preset/` 与 `tools/` 同级）再安装 `preset/`。
 
 ### 2) 安装评审自动切换插件（推荐）
 
@@ -38,7 +38,7 @@ plugin_manager({ action: 'install_bundle', target: '<仓库目录>/preset' })
 plugin_manager({ action: 'install_bundle', target: '<仓库目录>/plugins/review-auto' })
 ```
 
-之后打开「代码评审」页：被评审页保留的空白会话（`retainedBy.forgeReview > 0` 且尚未开始对话）会在第一条消息发送前自动切到 `review` 模式；普通新会话不受影响。评审页仍依赖 GitHub CLI：
+之后打开「代码评审」页：被评审页保留的空白会话（`retainedBy.forgeReview > 0` 且尚未开始对话）会在第一条消息发送前自动切到 `project`（项目总管）模式；普通新会话不受影响。评审页仍依赖 GitHub CLI：
 
 ```powershell
 winget install GitHub.cli
@@ -65,17 +65,17 @@ DSH **0.4.0-rc.2 起**内置 `forge-github` 已修复 Windows 换行问题，不
 - **生产运维与巡检**：`automation-workbench` 技能规定巡检/自愈步骤；`tools/ops-audit.mjs` 给出可重复的运维体检；建议配一个三日定时巡检（见下）。
 - **跨 AI 协同只认真实调用**：`cowork_*`、`promptbridge_*`、`qwen-client` 等要留溯源证据、必要时活体检测；不把单侧结果说成双模型结果。
 - **省 token 与交付**：短输出、精炼证据、大文件先检索/摘要、handoff 交接；`present` 交付文件 + 证据（路径/命令/退出码）+ 未验证项与风险；任务产物放独立文件夹、副产物事后清理、长期约定只记纲领进笔记本。
-- **DSH 升级自动同步**：`dsh-sync` 技能与 persona 规则——新会话发现本机 DSH 版本与仓库 `.dsh-version` 不一致（或用户说 DSH 升级了）时，运行 `tools/dsh-sync.mjs` 按新版内置 cordis 模板重建双预设（`preset-project` + `preset-review`）并校验。
+- **DSH 升级自动同步**：`dsh-sync` 技能与 persona 规则——新会话发现本机 DSH 版本与仓库 `.dsh-version` 不一致（或用户说 DSH 升级了）时，运行 `tools/dsh-sync.mjs` 按新版内置 cordis 模板重建单一预设（`preset-project`）并校验。
 - 技能目录从当前 profile 动态解析；**不含任何写死的本机路径**。检测到当前 profile 装了 `@local/cowork` 时，自动挂上 `cowork_*` 工具；没装则跳过。
 
-## 代码评审模式
+## 代码评审（已并入项目总管）
 
-`preset/` 同时声明两个预设：
+`preset/` 只声明一个预设 `project`（「项目总管」，order 6），同时覆盖交付与代码评审：
 
-- `project`（「项目总管」，order 6）：通用交付工作方式；
-- `review`（「代码评审」，order 7）：默认只读评审，先加载 `code-review` 技能；先确认审查对象（PR/MR 编号或 URL、commit/分支、diff 范围）与验收标准，读 diff、上下文、测试与 CI 证据；按 severity 报告 findings（文件:行、问题、触发条件/复现、证据、最小修复建议），区分「事实 / 推断 / 待确认」，最后给明确结论（approve / request changes / comment）。只有用户明确要求修复时才改代码并复跑相关测试。
+- 收到代码评审请求或从「代码评审」页发起对话时，先加载 `code-review` 技能；默认只读评审，只有用户明确要求修复时才做最小改动。
+- 先确认审查对象（PR/MR 编号或 URL、commit/分支、diff 范围）与验收标准，读 diff、上下文、测试与 CI 证据；按 severity 报告 findings（文件:行、问题、触发条件/复现、证据、最小修复建议），区分「事实 / 推断 / 待确认」，最后给明确结论（approve / request changes / comment）。
 
-`plugins/review-auto` 只处理评审页保留的 blank 会话，每个会话只尝试一次、失败只告警不循环；普通新会话和已开始的会话不受影响。
+`plugins/review-auto` 只处理评审页保留的 blank 会话，自动切到 `project`；每个会话只尝试一次、失败只告警不循环；普通新会话和已开始的会话不受影响。
 
 ## 生产运维：`tools/ops-audit.mjs` 与三日巡检
 
@@ -111,22 +111,22 @@ node --test tools/test/ops-audit.test.mjs
 
 ```powershell
 node tools/dsh-sync.mjs --check          # 只检查，不改文件
-node tools/dsh-sync.mjs                  # 同步双预设、文档版本号与 .dsh-version
+node tools/dsh-sync.mjs                  # 同步单一预设、文档版本号与 .dsh-version
 node tools/dsh-sync.mjs --push           # 同步并提交推送到 GitHub
 ```
 
 - 自动读取本机已安装的 DSH 版本（`DSH_INSTALL_DIR` 或 `app.asar`，需要时用 DSH 自带 Electron 读取）和内置模板。
-- 用新版内置 `presets/cordis.patch.yml`（创造模式）重建 `preset/cordis.patch.yml`，保留 `preset/persona.md` 与 `preset/review-persona.md`、项目技能目录、`cowork-tools` 条件行与两个预设身份，并校验两份 persona 同步。
+- 用新版内置 `presets/cordis.patch.yml`（创造模式）重建 `preset/cordis.patch.yml`，保留 `preset/persona.md`、项目技能目录与 `cowork-tools` 条件行，并校验 persona 同步。
 - 若 `forge-github-win-fix/` 还在：新版内置 `forge-github` 仍有换行 bug 时自动重打补丁/更新依赖；上游已修复时只提示「不再需要」。
 - 替换文档中的 DSH 版本号、自增 `preset/package.json` 版本、写 `.dsh-version`；扫描插件是否用了已移除的 DSH API。
-- 同步后在 DSH 插件页重载预设 bundle 并确认 `preset-project`、`preset-review` 均为 `active`，新会话生效。
+- 同步后在 DSH 插件页重载预设 bundle 并确认 `preset-project` 为 `active`，新会话生效。
 - 详细说明见 [`tools/README.md`](tools/README.md)。
 
 ## 路径与自定义（换电脑不用改代码）
 
 - `preset/` 的技能目录在加载时从当前 profile 解析（`@local/dsh-project-agent/package.json` 所在目录 + `skills/`），不写死任何用户名或盘符。
 - 可选 `@local/cowork` 行在运行期检测：能解析到 `@local/cowork` 才挂载。
-- 改 persona / 技能：编辑 `preset/persona.md` / `preset/review-persona.md` 后运行 `node tools/dsh-sync.mjs` 同步 `preset/cordis.patch.yml`，或直接编辑技能文件，然后在插件页重载/重装 bundle；新会话生效。
+- 改 persona / 技能：编辑 `preset/persona.md` 后运行 `node tools/dsh-sync.mjs` 同步 `preset/cordis.patch.yml`，或直接编辑技能文件，然后在插件页重载/重装 bundle；新会话生效。
 - 可配置项：`INSIGHT_TRAINING_RUNS`、`PROMPTBRIDGE_PYTHON` / `PROMPTBRIDGE_BRIDGE_DIR`、`KIMI_CONTROL_ENDPOINT_FILE` / `KIMI_SHARE_DIR` / `DAIMON_CONFIG_PATH`、`DSH_XIAOTIE_NO_SPAWN` / `DSH_XIAOTIE_OVERLAY` / `DSH_EXE_PATH`、`OUROBOROS_EXE`。都不写死本机路径。
 - 团队与跨 AI 能力来自宿主侧 DSH 插件（如 `@nanmicoder/dsh-agent-teams`、cowork、promptbridge 等）：装了就可用，没装不影响 preset 本体。
 
@@ -146,13 +146,14 @@ node --test plugins/review-auto/test/client.test.mjs
 node --test plugins/prompt-optimizer/test/client.test.mjs plugins/prompt-optimizer/test/host.test.mjs
 ```
 
-- 安装后可在 `plugin_manager` 里确认：`include:preset-project`、`include:preset-review` 与 `include:dsh-review-auto` 为 `active`；内置 `include:forge-github` 为 `active`。
-- 代码评审模式与自动切换插件已做逻辑单元测试；真实评审页的客户端端到端需在桌面 UI 中确认。
+- 安装后可在 `plugin_manager` 里确认：`include:preset-project` 与 `include:dsh-review-auto` 为 `active`（旧 `include:preset-review` 已移除）；内置 `include:forge-github` 为 `active`。
+- 代码评审（已并入项目总管）与自动切换插件已做逻辑单元测试；真实评审页的客户端端到端需在桌面 UI 中确认。
 
 ## 已知限制
 
 - 「代码评审」页仍受 `gh` 自身影响（未安装、未登录、网络/代理）。
-- `preset-review` 是配置型预设，能力取决于 DSH 内置插件名；DSH 大版本升级后若内置插件改名，需运行 `dsh-sync` 或手动调整。
+- `preset-project` 是配置型预设，能力取决于 DSH 内置插件名；DSH 大版本升级后若内置插件改名，需运行 `dsh-sync` 或手动调整。
+- DSH 0.4.0-rc.2 下直接修改 profile 配置里的 `agent-preset-registry.default`（非 volatile 字段）会热重载预设注册表，导致正在运行且自带工具注册表的旧预设会话（如内置 `ptc`）报 `TOOL_REGISTRY_UNAVAILABLE`；切换默认模式请只改 volatile 的 `selectedDefault`，若改过 `default` 请重启 DSH 后再继续会话。
 - 团队 / 跨 AI 协同能力依赖对应宿主插件是否存在；没有时相应工具不可用。
 - `plugins/cowork` 的 Kimi 真实车道需要 Kimi Work 运行时提供本机控制端点（或给 Kimi 配 API Key）；离线 `--demo` 只复现流水线机制，不代表真实模型效果。
 - 未在其它 DSH 版本与 macOS/Linux 上实测。

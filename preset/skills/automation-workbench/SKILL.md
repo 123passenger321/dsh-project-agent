@@ -19,7 +19,7 @@ description: 自写自动化工作台（DSH 本机插件套件）的使用与巡
 用于「巡检 / 自检 / 定期维护」类请求，或用户安排的定时巡检（`schedule_create` 的 rrule 周期由用户定，默认不擅自新建/删除定时任务）：
 1. 读笔记本：`notebook_list`，按长期规则办事；巡检目标优先于一般偏好。
 2. 插件健康：`plugin_manager list_plugins` 分页（offset 0/100/200）→ 列出 enabled=true 但 fiberPhase 不是 active 的行 → 关键插件先 `set_plugin` enabled=false→true 热重载；仍不活记入报告。
-   预设健康：`preset-project` 与 `preset-review` 都应 active；缺 `preset-review` 说明需要重装/更新 `preset/` bundle（新会话生效）。
+   预设健康：`preset-project` 应 active（已合并原代码评审预设）；不 active 说明需要重装/更新 `preset/` bundle（新会话生效）。
 3. 会话日志：`contract_guard_scan` 只扫描；只有 corrupt>0 才带 `repair:true` 重跑并记录备份路径。
 4. 守卫状态：`contract_guard_status`、`resume_guard_status`、`bugfix_guard_status`、`insight_status` 各查一次；degraded / 计数异常入报告。
 5. 定时任务：`schedule_list` 查重复实例、该暂停未暂停的，只报告不擅改。
@@ -36,7 +36,7 @@ description: 自写自动化工作台（DSH 本机插件套件）的使用与巡
 - 上下文与省 token：notebook、context-packer、session-query、session-search、clm-lite（实验）、cost-saver、token-lean
 - 发现与效率：github-downloader、plugin-scout、prompt-optimizer、multi-command、ouroboros-skill
 - 跨 AI / 桌面：promptbridge、xiaotie、aside（cowork 需本机另装）
-- 界面：command-skill-toggles、preview-browser、tab-tearoff、draft-keep、slash-advance、slash-stack、bsb-right-only、review-auto（评审页自动切到代码评审模式）
+- 界面：command-skill-toggles、preview-browser、tab-tearoff、draft-keep、slash-advance、slash-stack、bsb-right-only、review-auto（评审页自动切到项目总管）
 
 ## 注意
 - 这些插件与仓库同为 DSH 0.4.0-rc.2 对齐；升级 DSH 后先跑一遍巡检确认没有掉线。

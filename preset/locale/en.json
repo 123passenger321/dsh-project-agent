@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Project Lead & Code Review",
-    "description": "Two agent presets in one bundle: Project Lead (capability matching, teaming, evidence-based delivery) and Code Review (scope first, severity-ranked findings, anti-hallucination), plus operations and automation-workbench skills.",
+    "title": "Project Lead · All-in-One Agent",
+    "description": "One agent that handles delivery, code review and operations: Project Lead (capability matching, teaming, evidence-based delivery) merged with Code Review (scope first, severity-ranked findings, anti-hallucination), plus automation-workbench skills.",
     "detail": "docs/DETAIL.md"
   }
 }
